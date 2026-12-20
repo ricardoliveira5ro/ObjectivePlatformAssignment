@@ -23,7 +23,7 @@ public class SpendRepository {
       "ON CONFLICT (client, spend_date, channel, campaign) " +
       "DO UPDATE SET spend = EXCLUDED.spend, impressions = EXCLUDED.impressions";
 
-    jdbcTemplate.batchUpdate(sql, spendRecords, 100,
+    jdbcTemplate.batchUpdate(sql, spendRecords, spendRecords.size(),
       (PreparedStatement ps, SpendRow record) -> {
         ps.setString(1, record.client());
         ps.setDate(2, Date.valueOf(record.date()));

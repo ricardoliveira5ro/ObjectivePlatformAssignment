@@ -6,8 +6,11 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.stereotype.Component;
+
 import com.objectiveplatform.services.model.SpendRow;
 
+@Component
 public class SpendRowParser {
 
   public Optional<SpendRow> parseRow(List<String> recordFields) {

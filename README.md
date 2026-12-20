@@ -18,7 +18,7 @@ docker compose down -v
 For SQL access:
 
 ```
-docker compose exec database psql -U objectiveplatform_user objectiveplatform_db`
+docker compose exec database psql -U objectiveplatform_user objectiveplatform_db
 ```
 
 **Importing a file:** TODO
@@ -39,7 +39,13 @@ TODO: import time, peak memory, and summary / first page / last page response ti
 
 ## Database
 
-TODO
+One table, `t_spend`: one row per client, day, channel and campaign. It is created by a Flyway migration (`V1__SPEND_TABLE.sql`) when the backend starts.
+
+- **Primary key `(client, spend_date, channel, campaign)`**: the natural key of the data. It makes "last one wins" a single statement, `INSERT … ON CONFLICT … DO UPDATE`: a later line, in the same file or a later import, overwrites spend and impressions. Importing the same file twice gives the same table.
+- **`NUMERIC(12,2)` for spend**, so money stays exact (no floating point). **`BIGINT` for impressions**: totals get large (Aster Foods alone has about 4.8 × 10¹¹), so they're `long` all the way through.
+- **`CHECK` constraints** so spend and impressions can't be negative. The import already rejects these rows; this is a second line of defence.
+- **Rows are written in batches of 1,000**, and the whole import runs in **one transaction**, so a file that fails halfway leaves nothing behind.
+- **No extra indexes yet**, only the primary key's. Indexes for the summary and the pages come once they're measured with the full file, because every extra index also slows down the import.
 
 ## Decisions
 
@@ -52,6 +58,7 @@ TODO: 200 clients, 2 billion rows, a new file every hour, two backends.
 ## Food for thought
 
 - Postgres only creates the user from `POSTGRES_USER` / `POSTGRES_PASSWORD` when its volume is empty, so changing them later does nothing until you reset the volume.
+- `@Transactional` only rolls back on unchecked exceptions by default. The import reads a file and can throw `IOException` (a checked exception), which would commit the batches already written. That's why it uses `@Transactional(rollbackFor = Exception.class)`.
 
 ## AI tools
 

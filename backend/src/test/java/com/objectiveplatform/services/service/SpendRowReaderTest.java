@@ -20,7 +20,7 @@ class SpendRowReaderTest {
 
   private static final String HEADER = "client,date,channel,campaign,spend,impressions\n";
 
-  private final SpendRowReader reader = new SpendRowReader();
+  private final SpendRowReader reader = new SpendRowReader(new SpendRowParser());
   private final List<SpendRow> rows = new ArrayList<>();
 
   private SpendRowsCounters read(String csv) throws IOException {

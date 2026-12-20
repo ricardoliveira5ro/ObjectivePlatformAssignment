@@ -31,6 +31,8 @@ docker compose exec database psql -U objectiveplatform_user objectiveplatform_db
 cd backend && ./mvnw test
 ```
 
+Needs Docker and JDK 21+ (some tests start a real PostgreSQL with Testcontainers). The check against the assignment's official numbers only runs when the data files are in `data/`, otherwise it is skipped.
+
 ## Measurements
 
 TODO: import time, peak memory, and summary / first page / last page response times for Aster Foods, with `spend-full.csv`.
@@ -53,5 +55,5 @@ TODO: 200 clients, 2 billion rows, a new file every hour, two backends.
 
 ## AI tools
 
-I used Claude Code to restate the assignment, profile the CSV files, plan and guide me through the development, explain concepts, review my work and apply small fixes.
+I used Claude Code to restate the assignment, profile the CSV files, plan and guide me through the development, explain concepts, review my work, apply small fixes and write unit tests efficiently.
 I also had it write this README, following my instructions and the structure I asked for, and then reviewed and edited it myself.

@@ -13,9 +13,14 @@ import com.objectiveplatform.services.model.SpendRow;
 public class SpendRepository {
 
   private final JdbcTemplate jdbcTemplate;
+  public static final long IMPORT_LOCK_ID = 1;
 
   public SpendRepository(JdbcTemplate jdbcTemplate) {
     this.jdbcTemplate = jdbcTemplate;
+  }
+
+  public boolean tryLockImport() {
+    return jdbcTemplate.queryForObject("SELECT pg_try_advisory_xact_lock(?)", Boolean.class, IMPORT_LOCK_ID);
   }
 
   public void insertSpendRecords(List<SpendRow> spendRecords) {

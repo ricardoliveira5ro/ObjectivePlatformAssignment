@@ -30,6 +30,9 @@ public class SpendService {
   
   @Transactional(rollbackFor = Exception.class)
   public SpendRowsCounters importSpendRecords(Path filePath) throws IOException {
+    if (!spendRepository.tryLockImport())
+      throw new ImportAlreadyRunningException();
+
     List<SpendRow> spendRecords = new ArrayList<>(); 
     
     Consumer<SpendRow> spendRowConsumer = (row -> {

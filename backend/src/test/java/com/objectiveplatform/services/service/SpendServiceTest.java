@@ -7,10 +7,15 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.objectiveplatform.services.TestcontainersConfiguration;
 import com.objectiveplatform.services.model.SpendRow;
 import com.objectiveplatform.services.model.SpendRowsCounters;
+import com.objectiveplatform.services.repository.SpendRepository;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -37,6 +43,9 @@ class SpendServiceTest {
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private DataSource dataSource;
 
   @TempDir
   private Path tempDir;
@@ -123,11 +132,45 @@ class SpendServiceTest {
 
   @Test
   void rollsBackTheWholeImportWhenTheFileBreaksHalfway() throws IOException {
-    // 1,500 valid rows, so the first batch of 1,000 is already sent, then a line the CSV parser can't read
     Path file = writeCsv(distinctRows(1500) + "Aster Foods,\"broken\"quote,TV,Spring Launch,1.00,1\n");
 
     assertThatThrownBy(() -> spendService.importSpendRecords(file)).isInstanceOf(UncheckedIOException.class);
     assertThat(rowCount()).isZero();
+  }
+
+  @Test
+  void keepsThePreviousDataWhenAnImportFails() throws IOException {
+    importCsv("""
+        Aster Foods,2020-01-01,TV,Spring Launch,100.00,1000
+        Aster Foods,2020-01-02,TV,Spring Launch,200.00,2000
+        """);
+    List<SpendRow> beforeFailedImport = storedRows();
+
+    Path file = writeCsv(distinctRows(1500) + "Aster Foods,\"broken\"quote,TV,Spring Launch,1.00,1\n");
+
+    assertThatThrownBy(() -> spendService.importSpendRecords(file)).isInstanceOf(UncheckedIOException.class);
+    assertThat(storedRows()).isEqualTo(beforeFailedImport);
+  }
+
+  @Test
+  void refusesAnImportWhileAnotherOneIsRunning() throws IOException, SQLException {
+    Path file = writeCsv("Aster Foods,2020-01-01,TV,Spring Launch,100.00,1000\n");
+
+    try (Connection otherImport = dataSource.getConnection()) {
+      otherImport.setAutoCommit(false);
+      try (PreparedStatement lock = otherImport.prepareStatement("SELECT pg_advisory_xact_lock(?)")) {
+        lock.setLong(1, SpendRepository.IMPORT_LOCK_ID);
+        lock.execute();
+      }
+
+      assertThatThrownBy(() -> spendService.importSpendRecords(file)).isInstanceOf(ImportAlreadyRunningException.class);
+      assertThat(rowCount()).isZero();
+
+      otherImport.rollback();
+    }
+
+    spendService.importSpendRecords(file);
+    assertThat(rowCount()).isEqualTo(1);
   }
 
   @Test
@@ -145,6 +188,19 @@ class SpendServiceTest {
 
     assertThat(rowCount()).isEqualTo(148_559);
     assertThat(totalSpend()).isEqualByComparingTo("371010556.49");
+  }
+
+  @Test
+  void matchesExpectedNumbersForFullFile() throws IOException {
+    Path full = Path.of("../data/spend-full.csv");
+    assumeTrue(Files.exists(full) && Boolean.getBoolean("fullImport"),
+        "full file test: run with -DfullImport=true");
+
+    SpendRowsCounters counters = spendService.importSpendRecords(full);
+
+    assertThat(counters).isEqualTo(new SpendRowsCounters(5_000_000, 4_995_087, 4_913));
+    assertThat(rowCount()).isEqualTo(4_980_259);
+    assertThat(totalSpend()).isEqualByComparingTo("12453832171.37");
   }
 
   private SpendRowsCounters importCsv(String rows) throws IOException {

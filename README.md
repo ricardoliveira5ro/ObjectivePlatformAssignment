@@ -31,11 +31,19 @@ docker compose exec database psql -U objectiveplatform_user objectiveplatform_db
 cd backend && ./mvnw test
 ```
 
-Needs Docker and JDK 21+ (some tests start a real PostgreSQL with Testcontainers). The check against the assignment's official numbers only runs when the data files are in `data/`, otherwise it is skipped.
+Needs Docker and JDK 21+ (some tests start a real PostgreSQL with Testcontainers). The check against the assignment's official numbers only runs when the data files are in `data/`, otherwise it is skipped. 
+
+The full-file test takes minutes, so it is skipped unless asked for:
+
+```
+cd backend && ./mvnw test -DfullImport=true
+```
 
 ## Measurements
 
-TODO: import time, peak memory, and summary / first page / last page response times for Aster Foods, with `spend-full.csv`.
+**Import of `spend-full.csv`** (5M lines, empty table, measured by the full-file test on my laptop): **~210 s**
+
+TODO: peak memory, and summary / first page / last page response times for Aster Foods.
 
 ## Database
 
@@ -45,6 +53,7 @@ One table, `t_spend`: one row per client, day, channel and campaign. It is creat
 - **`NUMERIC(12,2)` for spend**, so money stays exact (no floating point). **`BIGINT` for impressions**: totals get large (Aster Foods alone has about 4.8 × 10¹¹), so they're `long` all the way through.
 - **`CHECK` constraints** so spend and impressions can't be negative. The import already rejects these rows; this is a second line of defence.
 - **Rows are written in batches of 1,000**, and the whole import runs in **one transaction**, so a file that fails halfway leaves nothing behind.
+- **One import at a time:** the import takes a Postgres advisory lock (`pg_try_advisory_xact_lock`) at the start of its transaction. A second import gets `false` and is refused at once instead of waiting. The lock lives in the database, so it also holds with two copies of the backend, and it's released automatically at commit or rollback.
 - **No extra indexes yet**, only the primary key's. Indexes for the summary and the pages come once they're measured with the full file, because every extra index also slows down the import.
 
 ## Decisions

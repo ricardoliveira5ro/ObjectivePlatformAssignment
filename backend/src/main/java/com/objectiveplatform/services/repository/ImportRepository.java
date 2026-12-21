@@ -9,6 +9,8 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.objectiveplatform.services.model.SpendImport;
 import com.objectiveplatform.services.model.SpendImportStatus;
@@ -48,6 +50,7 @@ public class ImportRepository {
     return jdbcTemplate.queryForObject(sql, Long.class, filename, SpendImportStatus.RUNNING.name());
   }
 
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void updateProgress(long importId, int progress) {
     String sql = "UPDATE t_spend_import SET progress = ? WHERE spend_import_id = ?";
 

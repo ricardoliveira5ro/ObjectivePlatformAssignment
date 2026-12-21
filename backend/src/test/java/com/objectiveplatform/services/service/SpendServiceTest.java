@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -114,9 +115,9 @@ class SpendServiceTest {
         Bolt Motors,2024-03-16,Print,Big Bold,50.00,0
         """);
 
-    spendService.importSpendRecords(file);
+    spendService.importSpendRecords(file, p -> {});
     List<SpendRow> afterFirstImport = storedRows();
-    spendService.importSpendRecords(file);
+    spendService.importSpendRecords(file, p -> {});
 
     assertThat(storedRows()).isEqualTo(afterFirstImport);
   }
@@ -131,10 +132,21 @@ class SpendServiceTest {
   }
 
   @Test
+  void reportsProgressOnlyWhenItChangesUpToOneHundred() throws IOException {
+    Path file = writeCsv(distinctRows(4500));
+    List<Integer> percents = new ArrayList<>();
+
+    spendService.importSpendRecords(file, percents::add);
+
+    assertThat(percents).isNotEmpty().isSorted().doesNotHaveDuplicates();
+    assertThat(percents.getLast()).isEqualTo(100);
+  }
+
+  @Test
   void rollsBackTheWholeImportWhenTheFileBreaksHalfway() throws IOException {
     Path file = writeCsv(distinctRows(1500) + "Aster Foods,\"broken\"quote,TV,Spring Launch,1.00,1\n");
 
-    assertThatThrownBy(() -> spendService.importSpendRecords(file)).isInstanceOf(UncheckedIOException.class);
+    assertThatThrownBy(() -> spendService.importSpendRecords(file, p -> {})).isInstanceOf(UncheckedIOException.class);
     assertThat(rowCount()).isZero();
   }
 
@@ -148,7 +160,7 @@ class SpendServiceTest {
 
     Path file = writeCsv(distinctRows(1500) + "Aster Foods,\"broken\"quote,TV,Spring Launch,1.00,1\n");
 
-    assertThatThrownBy(() -> spendService.importSpendRecords(file)).isInstanceOf(UncheckedIOException.class);
+    assertThatThrownBy(() -> spendService.importSpendRecords(file, p -> {})).isInstanceOf(UncheckedIOException.class);
     assertThat(storedRows()).isEqualTo(beforeFailedImport);
   }
 
@@ -163,13 +175,13 @@ class SpendServiceTest {
         lock.execute();
       }
 
-      assertThatThrownBy(() -> spendService.importSpendRecords(file)).isInstanceOf(ImportAlreadyRunningException.class);
+      assertThatThrownBy(() -> spendService.importSpendRecords(file, p -> {})).isInstanceOf(ImportAlreadyRunningException.class);
       assertThat(rowCount()).isZero();
 
       otherImport.rollback();
     }
 
-    spendService.importSpendRecords(file);
+    spendService.importSpendRecords(file, p -> {});
     assertThat(rowCount()).isEqualTo(1);
   }
 
@@ -179,12 +191,12 @@ class SpendServiceTest {
     Path correction = Path.of("../data/spend-correction.csv");
     assumeTrue(Files.exists(sample) && Files.exists(correction), "data files not found, skipping");
 
-    spendService.importSpendRecords(sample);
+    spendService.importSpendRecords(sample, p -> {});
 
     assertThat(rowCount()).isEqualTo(99_565);
     assertThat(totalSpend()).isEqualByComparingTo("248778118.90");
 
-    spendService.importSpendRecords(correction);
+    spendService.importSpendRecords(correction, p -> {});
 
     assertThat(rowCount()).isEqualTo(148_559);
     assertThat(totalSpend()).isEqualByComparingTo("371010556.49");
@@ -196,7 +208,7 @@ class SpendServiceTest {
     assumeTrue(Files.exists(full) && Boolean.getBoolean("fullImport"),
         "full file test: run with -DfullImport=true");
 
-    SpendRowsCounters counters = spendService.importSpendRecords(full);
+    SpendRowsCounters counters = spendService.importSpendRecords(full, p -> {});
 
     assertThat(counters).isEqualTo(new SpendRowsCounters(5_000_000, 4_995_087, 4_913));
     assertThat(rowCount()).isEqualTo(4_980_259);
@@ -204,7 +216,7 @@ class SpendServiceTest {
   }
 
   private SpendRowsCounters importCsv(String rows) throws IOException {
-    return spendService.importSpendRecords(writeCsv(rows));
+    return spendService.importSpendRecords(writeCsv(rows), p -> {});
   }
 
   private Path writeCsv(String rows) throws IOException {

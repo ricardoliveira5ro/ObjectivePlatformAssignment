@@ -2,12 +2,16 @@ package com.objectiveplatform.services.service;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
+import org.apache.commons.io.input.BoundedInputStream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,29 +33,45 @@ public class SpendService {
   }
   
   @Transactional(rollbackFor = Exception.class)
-  public SpendRowsCounters importSpendRecords(Path filePath) throws IOException {
+  public SpendRowsCounters importSpendRecords(Path filePath, Consumer<Integer> progressConsumer) throws IOException {
     if (!spendRepository.tryLockImport())
       throw new ImportAlreadyRunningException();
 
-    List<SpendRow> spendRecords = new ArrayList<>(); 
+    List<SpendRow> spendRecords = new ArrayList<>();
+    long fileSize = Files.size(filePath);
     
-    Consumer<SpendRow> spendRowConsumer = (row -> {
-      spendRecords.add(row);
+    try (BoundedInputStream countingStream = BoundedInputStream.builder().setPath(filePath).get();
+          BufferedReader reader = new BufferedReader(new InputStreamReader(countingStream, StandardCharsets.UTF_8))) {
       
-      if (spendRecords.size() == BATCH_SIZE) {
-        spendRepository.insertSpendRecords(spendRecords);
-        spendRecords.clear();
-      }
-    });
-    
-    
-    try (BufferedReader reader = Files.newBufferedReader(filePath)) {
+      AtomicInteger lastPercent = new AtomicInteger(-1);
+
+      Consumer<SpendRow> spendRowConsumer = (row -> {
+        spendRecords.add(row);
+        
+        if (spendRecords.size() == BATCH_SIZE) {
+          spendRepository.insertSpendRecords(spendRecords);
+          spendRecords.clear();
+          updateProgress(countingStream, fileSize, lastPercent, progressConsumer);
+        }
+      });
+
       SpendRowsCounters counters = spendRowReader.read(reader, spendRowConsumer);
 
-      if (!spendRecords.isEmpty()) 
+      if (!spendRecords.isEmpty()) {
         spendRepository.insertSpendRecords(spendRecords);
+        updateProgress(countingStream, fileSize, lastPercent, progressConsumer);
+      }
 
       return counters;
+    }
+  }
+
+  private void updateProgress(BoundedInputStream countingStream, long fileSize, AtomicInteger lastPercent, Consumer<Integer> progressConsumer) {
+    int percent = (int) (countingStream.getCount() * 100 / fileSize);
+    
+    if (percent != lastPercent.get()) {
+      lastPercent.set(percent);
+      progressConsumer.accept(percent);
     }
   }
 }

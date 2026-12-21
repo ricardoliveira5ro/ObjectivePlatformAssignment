@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.objectiveplatform.services.TestcontainersConfiguration;
 import com.objectiveplatform.services.model.SpendImport;
@@ -25,6 +27,9 @@ class ImportRepositoryTest {
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private PlatformTransactionManager transactionManager;
 
   @BeforeEach
   void emptyTable() {
@@ -54,6 +59,18 @@ class ImportRepositoryTest {
     long id = importRepository.createImport("spend-sample.csv");
 
     importRepository.updateProgress(id, 42);
+
+    assertThat(importRepository.findImportById(id).orElseThrow().progress()).isEqualTo(42);
+  }
+
+  @Test
+  void progressIsSavedEvenWhenTheSurroundingTransactionRollsBack() {
+    long id = importRepository.createImport("spend-sample.csv");
+
+    new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+      importRepository.updateProgress(id, 42);
+      status.setRollbackOnly();
+    });
 
     assertThat(importRepository.findImportById(id).orElseThrow().progress()).isEqualTo(42);
   }

@@ -1,6 +1,7 @@
 package com.objectiveplatform.services.service;
 
 import java.nio.file.Path;
+import java.util.function.Consumer;
 
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -22,7 +23,11 @@ public class ImportJob {
   @Async
   public void run(long importId, Path filePath) {
     try {
-      SpendRowsCounters counters = spendService.importSpendRecords(filePath);
+      Consumer<Integer> progressConsumer = p -> {
+        importRepository.updateProgress(importId, p);
+      };
+
+      SpendRowsCounters counters = spendService.importSpendRecords(filePath, progressConsumer);
       importRepository.finishImport(importId, counters);
     
     } catch (Exception e) {

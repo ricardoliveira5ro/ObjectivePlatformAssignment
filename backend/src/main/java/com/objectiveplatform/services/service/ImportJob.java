@@ -1,5 +1,7 @@
 package com.objectiveplatform.services.service;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 
@@ -32,6 +34,13 @@ public class ImportJob {
     
     } catch (Exception e) {
       importRepository.failedImport(importId, e.getMessage());
-    }
+    
+    } finally {
+      try {
+        Files.deleteIfExists(filePath);
+      } catch (IOException e) {
+        e.printStackTrace();
+      }
+    } 
   }
 }

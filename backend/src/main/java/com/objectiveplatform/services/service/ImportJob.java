@@ -1,0 +1,32 @@
+package com.objectiveplatform.services.service;
+
+import java.nio.file.Path;
+
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+import com.objectiveplatform.services.model.SpendRowsCounters;
+import com.objectiveplatform.services.repository.ImportRepository;
+
+@Service
+public class ImportJob {
+  
+  private final SpendService spendService;
+  private final ImportRepository importRepository;
+
+  public ImportJob(SpendService spendService, ImportRepository importRepository) {
+    this.spendService = spendService;
+    this.importRepository = importRepository;
+  }
+
+  @Async
+  public void run(long importId, Path filePath) {
+    try {
+      SpendRowsCounters counters = spendService.importSpendRecords(filePath);
+      importRepository.finishImport(importId, counters);
+    
+    } catch (Exception e) {
+      importRepository.failedImport(importId, e.getMessage());
+    }
+  }
+}

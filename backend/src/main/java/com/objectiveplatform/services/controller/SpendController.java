@@ -18,9 +18,9 @@ public class SpendController {
   @GetMapping
   public ResponseEntity<String> spendFilter(
     @RequestParam String client,
-    @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
-    @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
-    @RequestParam(required = false) List<String> channels,
+    @RequestParam(name = "from", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
+    @RequestParam(name = "to", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
+    @RequestParam(name = "channel", required = false) List<String> channels,
     @RequestParam(defaultValue = "0") int page,
     @RequestParam(defaultValue = "50") int size
   ) {

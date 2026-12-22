@@ -1,9 +1,12 @@
 package com.objectiveplatform.services.service;
 
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
+import com.objectiveplatform.services.model.SpendImport;
 import com.objectiveplatform.services.repository.ImportRepository;
 
 @Service
@@ -22,5 +25,13 @@ public class ImportService {
     importJob.run(importId, filePath);
 
     return importId;
+  }
+
+  public Optional<SpendImport> getImportById(long importId) {
+    return importRepository.findImportById(importId);
+  }
+
+  public List<SpendImport> getLastImports() {
+    return importRepository.findLastNImports(10);
   }
 }

@@ -21,7 +21,21 @@ For SQL access:
 docker compose exec database psql -U objectiveplatform_user objectiveplatform_db
 ```
 
-**Importing a file:** TODO
+**Importing a file:** upload it, and the import runs in the background. The answer is the import's id (`202 Accepted`):
+
+```bash
+curl -F file=@data/spend-full.csv http://localhost:8080/api/imports
+```
+
+Follow one import (status `RUNNING`, `DONE` or `FAILED`, and progress in percent), or list the last 10:
+
+```bash
+curl http://localhost:8080/api/imports/1
+```
+
+```bash
+curl http://localhost:8080/api/imports
+```
 
 **Users:** TODO
 
@@ -41,9 +55,18 @@ cd backend && ./mvnw test -DfullImport=true
 
 ## Measurements
 
-**Import of `spend-full.csv`** (5M lines, empty table, measured by the full-file test on my laptop): **~210 s**
+**Import of `spend-full.csv`** (5M lines, 330 MB), uploaded with `curl` to the backend in Docker (512 MB limit, no swap), on my laptop:
 
-TODO: peak memory, and summary / first page / last page response times for Aster Foods.
+| | Time | Highest memory (`docker stats`) |
+|---|---|---|
+| Into an empty table | **3 min 23 s** | **~237 MiB** of 512 MiB |
+| Again, over the same data (every row is an update) | 4 min 05 s | ~237 MiB of 512 MiB |
+
+- Memory stays flat (about 220–237 MiB) for the whole import: the file is streamed and at most 1,000 rows are in memory at once.
+- Re-importing is slower because every row hits `ON CONFLICT DO UPDATE`, which writes a new version of the row. It's the worst case, and still under 5 minutes.
+- The upload itself takes a few seconds; the time above is `finished_at − started_at` of the import.
+
+TODO: summary / first page / last page response times for Aster Foods.
 
 ## Database
 
@@ -82,6 +105,7 @@ TODO: 200 clients, 2 billion rows, a new file every hour, two backends.
 - `@Transactional` only rolls back on unchecked exceptions by default. The import reads a file and can throw `IOException` (a checked exception), which would commit the batches already written. That's why it uses `@Transactional(rollbackFor = Exception.class)`.
 - A write made inside an open transaction is invisible to everyone else until commit, and that includes progress updates. That's why `updateProgress` uses `REQUIRES_NEW`.
 - `@Async` and `@Transactional` only work when the method is called from **another** bean: Spring adds them through a proxy, and a call inside the same class skips it. That's why the background job is its own class (`ImportJob`).
+- Spring already writes an upload to a temp file of its own, but it **deletes that file when the request ends**. The request returns `202` straight away while the import keeps reading for minutes, so it would lose its file halfway. That's why the controller first copies the upload to a temp file we own (`transferTo`), and the import deletes it when it's done.
 
 ## AI tools
 

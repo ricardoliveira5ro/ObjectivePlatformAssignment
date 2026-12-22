@@ -2,11 +2,14 @@ package com.objectiveplatform.services.repository;
 
 import java.sql.Date;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import com.objectiveplatform.services.model.DateRange;
 import com.objectiveplatform.services.model.SpendRow;
 
 @Repository
@@ -38,5 +41,28 @@ public class SpendRepository {
         ps.setLong(6, record.impressions());
       }
     );
+  }
+
+  public List<String> getClients() {
+    String sql = "SELECT DISTINCT client FROM t_spend " + 
+      "ORDER BY client";
+    
+    return jdbcTemplate.queryForList(sql, String.class);
+  }
+
+  public List<String> getChannels() {
+    String sql = "SELECT DISTINCT(channel) FROM t_spend " + 
+      "ORDER BY channel";
+    
+    return jdbcTemplate.queryForList(sql, String.class);
+  }
+
+  public DateRange getDateRange() {
+    String sql = "SELECT MIN(spend_date) as fromDate, MAX(spend_date) as toDate FROM t_spend ";
+    
+    return jdbcTemplate.queryForObject(sql, (ResultSet rs, int rowNum) -> new DateRange(
+      rs.getObject("fromDate", LocalDate.class),
+      rs.getObject("toDate", LocalDate.class)
+    ));
   }
 }

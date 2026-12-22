@@ -11,12 +11,21 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.objectiveplatform.services.model.SpendDetail;
+import com.objectiveplatform.services.service.SpendService;
+
 @RestController
 @RequestMapping("/api/spend")
 public class SpendController {
+
+  private final SpendService spendService;
+
+  public SpendController(SpendService spendService) {
+    this.spendService = spendService;
+  }
   
   @GetMapping
-  public ResponseEntity<String> spendFilter(
+  public ResponseEntity<List<SpendDetail>> spendFilter(
     @RequestParam String client,
     @RequestParam(name = "from", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
     @RequestParam(name = "to", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
@@ -28,8 +37,6 @@ public class SpendController {
     if (client.isBlank() || (fromDate != null && toDate != null && fromDate.isAfter(toDate)))
       return ResponseEntity.badRequest().build();
 
-    
-
-    return ResponseEntity.ok(null);
+    return ResponseEntity.ok(spendService.spendDetails(client, fromDate, toDate, channels, page, size));
   }
 }

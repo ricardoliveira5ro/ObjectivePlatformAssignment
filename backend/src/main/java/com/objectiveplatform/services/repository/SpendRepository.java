@@ -93,12 +93,12 @@ public class SpendRepository {
       params.add(channels.toArray(String[]::new));
     }
 
-    sql.append("LIMIT ? OFFSET ?");
+    sql.append("ORDER BY spend_date, channel, campaign LIMIT ? OFFSET ?");
 
     params.add(size);
     params.add(page * size);
 
-    jdbcTemplate.query(sql.toString(), (ResultSet rs, int rowNum) -> new SpendDetail(
+    return jdbcTemplate.query(sql.toString(), (ResultSet rs, int rowNum) -> new SpendDetail(
       rs.getObject("spend_date", LocalDate.class),
       rs.getString("channel"),
       rs.getString("campaign"),
@@ -106,8 +106,6 @@ public class SpendRepository {
       rs.getLong("impressions"),
       calculateCPM(rs.getBigDecimal("spend"), rs.getLong("impressions"))
     ), params.toArray());
-
-    return null;
   }
 
   private static BigDecimal calculateCPM(BigDecimal spend, long impressions) {

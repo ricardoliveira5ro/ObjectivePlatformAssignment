@@ -6,6 +6,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -15,6 +16,7 @@ import org.apache.commons.io.input.BoundedInputStream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.objectiveplatform.services.model.SpendDetail;
 import com.objectiveplatform.services.model.SpendRow;
 import com.objectiveplatform.services.model.SpendRowsCounters;
 import com.objectiveplatform.services.repository.SpendRepository;
@@ -73,5 +75,9 @@ public class SpendService {
       lastPercent.set(percent);
       progressConsumer.accept(percent);
     }
+  }
+
+  public List<SpendDetail> spendDetails(String client, LocalDate fromDate, LocalDate toDate, List<String> channels, int page, int size) {
+    return spendRepository.getSpendDetails(client, fromDate, toDate, channels, page, size);
   }
 }

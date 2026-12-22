@@ -76,8 +76,7 @@ Two tables, created by Flyway migrations when the backend starts.
 
 - **Primary key `(client, spend_date, channel, campaign)`**: the natural key of the data. It makes "last one wins" a single statement, `INSERT … ON CONFLICT … DO UPDATE`: a later line, in the same file or a later import, overwrites spend and impressions. Importing the same file twice gives the same table.
 - **`NUMERIC(12,2)` for spend**, so money stays exact (no floating point). **`BIGINT` for impressions**: totals get large (Aster Foods alone has about 4.8 × 10¹¹), so they're `long` all the way through.
-- **`CHECK` constraints** so spend and impress      }
-ions can't be negative. The import already rejects these rows; this is a second line of defence.
+- **`CHECK` constraints** so spend and impressions can't be negative. The import already rejects these rows; this is a second line of defence.
 - **Rows are written in batches of 1,000**, and the whole import runs in **one transaction**, so a file that fails halfway leaves nothing behind.
 - **One import at a time:** the import takes a Postgres advisory lock (`pg_try_advisory_xact_lock`) at the start of its transaction. A second import gets `false` and is refused at once instead of waiting. The lock lives in the database, so it also holds with two copies of the backend, and it's released automatically at commit or rollback.
 - **No extra indexes yet**, only the primary key's. Indexes for the summary and the pages come once they're measured with the full file, because every extra index also slows down the import.
@@ -90,6 +89,8 @@ ions can't be negative. The import already rejects these rows; this is a second 
 - **Progress = bytes read / file size**, because the number of rows isn't known without reading the file twice. It's saved after each batch of 1,000 rows, only when the percent changes (about 100 updates per import).
 - Progress is saved in **its own small transaction** (`REQUIRES_NEW`). Otherwise it would sit inside the import's transaction and nobody would see it until the end.
 - When the import finishes, the row becomes `DONE` with the counters. If it fails, the row becomes `FAILED` with the error, and the data is rolled back as described above.
+- **A second upload while one is running** is accepted (`202`), but that import ends `FAILED` with "Another import is already running". It's refused, not queued.
+- **If the backend restarts during an import**, the database rolls the import back. When the backend starts again, any import still `RUNNING` is marked `FAILED` ("Interrupted by a restart"), so it doesn't stay `RUNNING` forever.
 
 ## Decisions
 
@@ -106,6 +107,7 @@ TODO: 200 clients, 2 billion rows, a new file every hour, two backends.
 - A write made inside an open transaction is invisible to everyone else until commit, and that includes progress updates. That's why `updateProgress` uses `REQUIRES_NEW`.
 - `@Async` and `@Transactional` only work when the method is called from **another** bean: Spring adds them through a proxy, and a call inside the same class skips it. That's why the background job is its own class (`ImportJob`).
 - Spring already writes an upload to a temp file of its own, but it **deletes that file when the request ends**. The request returns `202` straight away while the import keeps reading for minutes, so it would lose its file halfway. That's why the controller first copies the upload to a temp file we own (`transferTo`), and the import deletes it when it's done.
+- A crash kills an import without warning: the database rolls its data back, but its row would stay `RUNNING` forever, since nobody is left to write `FAILED`. An import only lives in the backend's memory, so right after a start any `RUNNING` row must be a leftover. The cleanup runs on Spring's `ApplicationReadyEvent` (`@EventListener`), the last startup event, when the migrations and every bean are ready.
 
 ## AI tools
 

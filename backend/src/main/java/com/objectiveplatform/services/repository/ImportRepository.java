@@ -73,6 +73,14 @@ public class ImportRepository {
     jdbcTemplate.update(sql, SpendImportStatus.FAILED.name(), message, importId);
   }
 
+  public int failRunningImports(String message) {
+    String sql = "UPDATE t_spend_import " +
+      "SET spend_import_status = ?, error = ?, finished_at = now() " +
+      "WHERE spend_import_status = ?";
+
+    return jdbcTemplate.update(sql, SpendImportStatus.FAILED.name(), message, SpendImportStatus.RUNNING.name());
+  }
+
   private static final class SpendImportMapper implements RowMapper<SpendImport> {
     public SpendImport mapRow(ResultSet rs, int rowNum) throws SQLException {
       Timestamp finishedAt = rs.getTimestamp("finished_at");

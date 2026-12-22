@@ -4,6 +4,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import com.objectiveplatform.services.model.SpendImport;
@@ -25,6 +27,11 @@ public class ImportService {
     importJob.run(importId, filePath);
 
     return importId;
+  }
+
+  @EventListener(ApplicationReadyEvent.class)
+  public void failInterruptedImports() {
+    importRepository.failRunningImports("Interrupted by a restart");
   }
 
   public Optional<SpendImport> getImportById(long importId) {

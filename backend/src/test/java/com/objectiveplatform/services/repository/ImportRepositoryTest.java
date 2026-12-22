@@ -103,6 +103,22 @@ class ImportRepositoryTest {
   }
 
   @Test
+  void failingRunningImportsLeavesFinishedOnesAlone() {
+    long running = importRepository.createImport("running.csv");
+    long done = importRepository.createImport("done.csv");
+    importRepository.finishImport(done, new SpendRowsCounters(3, 2, 1));
+
+    int failed = importRepository.failRunningImports("Interrupted by a restart");
+
+    assertThat(failed).isEqualTo(1);
+    SpendImport interrupted = importRepository.findImportById(running).orElseThrow();
+    assertThat(interrupted.status()).isEqualTo(SpendImportStatus.FAILED);
+    assertThat(interrupted.error()).isEqualTo("Interrupted by a restart");
+    assertThat(interrupted.finishedAt()).isNotNull();
+    assertThat(importRepository.findImportById(done).orElseThrow().status()).isEqualTo(SpendImportStatus.DONE);
+  }
+
+  @Test
   void unknownIdIsEmpty() {
     assertThat(importRepository.findImportById(999_999)).isEmpty();
   }

@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.objectiveplatform.services.model.SpendFilter;
+import com.objectiveplatform.services.model.SpendOptions;
 import com.objectiveplatform.services.service.OptionsService;
 
 @RestController
@@ -19,7 +19,7 @@ public class OptionsController {
   }
   
   @GetMapping
-  public ResponseEntity<SpendFilter> options() {
+  public ResponseEntity<SpendOptions> options() {
     return ResponseEntity.ok(optionsService.getOptions());
   }
 }

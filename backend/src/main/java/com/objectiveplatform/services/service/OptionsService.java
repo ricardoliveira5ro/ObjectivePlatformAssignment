@@ -5,7 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.objectiveplatform.services.model.DateRange;
-import com.objectiveplatform.services.model.SpendFilter;
+import com.objectiveplatform.services.model.SpendOptions;
 import com.objectiveplatform.services.repository.SpendRepository;
 
 @Service
@@ -17,12 +17,12 @@ public class OptionsService {
     this.spendRepository = spendRepository;
   }
 
-  public SpendFilter getOptions() {
+  public SpendOptions getOptions() {
     List<String> clients = spendRepository.getClients();
     List<String> channels = spendRepository.getChannels();
 
     DateRange dateRange = spendRepository.getDateRange();
 
-    return new SpendFilter(clients, dateRange.fromDate(), dateRange.toDate(), channels);
+    return new SpendOptions(clients, dateRange.fromDate(), dateRange.toDate(), channels);
   }
 }

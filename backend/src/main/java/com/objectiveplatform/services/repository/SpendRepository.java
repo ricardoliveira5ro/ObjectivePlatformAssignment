@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import com.objectiveplatform.services.model.DateRange;
 import com.objectiveplatform.services.model.SpendDetail;
+import com.objectiveplatform.services.model.SpendFilter;
 import com.objectiveplatform.services.model.SpendRow;
 import com.objectiveplatform.services.model.SpendSummary.SpendMonthChannel;
 import com.objectiveplatform.services.util.SpendUtils;
@@ -70,13 +71,13 @@ public class SpendRepository {
     ));
   }
 
-  public List<SpendDetail> findSpendDetails(String client, LocalDate fromDate, LocalDate toDate, List<String> channels, int page, int size) {
+  public List<SpendDetail> findSpendDetails(SpendFilter spendFilter, int page, int size) {
     List<Object> params = new ArrayList<>();
 
     StringBuilder sql = new StringBuilder(
       "SELECT spend_date, channel, campaign, spend, impressions FROM t_spend ");
 
-    appendFilters(sql, params, client, fromDate, toDate, channels);
+    appendFilters(sql, params, spendFilter);
 
     sql.append("ORDER BY spend_date, channel, campaign LIMIT ? OFFSET ?");
 
@@ -93,7 +94,7 @@ public class SpendRepository {
     ), params.toArray());
   }
 
-  public List<SpendMonthChannel> findSpendByMonthAndChannels(String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {
+  public List<SpendMonthChannel> findSpendByMonthAndChannels(SpendFilter spendFilter) {
     List<Object> params = new ArrayList<>();
 
     StringBuilder sql = new StringBuilder(
@@ -102,7 +103,7 @@ public class SpendRepository {
       "FROM t_spend "
     );
 
-    appendFilters(sql, params, client, fromDate, toDate, channels);
+    appendFilters(sql, params, spendFilter);
 
     sql.append("GROUP BY month, channel ORDER BY month, channel");
 
@@ -115,23 +116,23 @@ public class SpendRepository {
     ), params.toArray());
   }
 
-  private void appendFilters(StringBuilder sql, List<Object> params, String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {
+  private void appendFilters(StringBuilder sql, List<Object> params, SpendFilter spendFilter) {
     sql.append("WHERE client = ? ");
-    params.add(client);
+    params.add(spendFilter.client());
 
-    if (fromDate != null) {
+    if (spendFilter.from() != null) {
       sql.append("AND spend_date >= ? ");
-      params.add(fromDate);
+      params.add(spendFilter.from());
     }
 
-    if (toDate != null) {
+    if (spendFilter.to() != null) {
       sql.append("AND spend_date <= ? ");
-      params.add(toDate);
+      params.add(spendFilter.to());
     }
 
-    if (channels != null && !channels.isEmpty()) {
+    if (spendFilter.channels() != null && !spendFilter.channels().isEmpty()) {
       sql.append("AND channel = ANY(?) ");
-      params.add(channels.toArray(String[]::new));
+      params.add(spendFilter.channels().toArray(String[]::new));
     }
   }
 }

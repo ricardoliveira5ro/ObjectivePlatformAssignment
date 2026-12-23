@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.objectiveplatform.services.model.SpendDetail;
+import com.objectiveplatform.services.model.SpendFilter;
 import com.objectiveplatform.services.model.SpendSummary;
 import com.objectiveplatform.services.service.SpendService;
 
@@ -34,10 +35,12 @@ public class SpendController {
     @RequestParam(defaultValue = "0") int page,
     @RequestParam(defaultValue = "50") int size
   ) {
-    if (isInvalidFilter(client, fromDate, toDate))
+    SpendFilter filter = new SpendFilter(client, fromDate, toDate, channels);
+
+    if (!filter.isValid())
       return ResponseEntity.badRequest().build();
 
-    return ResponseEntity.ok(spendService.spendDetails(client, fromDate, toDate, channels, page, size));
+    return ResponseEntity.ok(spendService.spendDetails(filter, page, size));
   }
 
   @GetMapping("/summary")
@@ -47,13 +50,11 @@ public class SpendController {
     @RequestParam(name = "to", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
     @RequestParam(name = "channel", required = false) List<String> channels
   ) {
-    if (isInvalidFilter(client, fromDate, toDate))
+    SpendFilter filter = new SpendFilter(client, fromDate, toDate, channels);
+    
+    if (!filter.isValid())
       return ResponseEntity.badRequest().build();
 
-    return ResponseEntity.ok(spendService.spendSummary(client, fromDate, toDate, channels));
-  }
-
-  private static boolean isInvalidFilter(String client, LocalDate fromDate, LocalDate toDate) {
-    return client.isBlank() || (fromDate != null && toDate != null && fromDate.isAfter(toDate));
+    return ResponseEntity.ok(spendService.spendSummary(filter));
   }
 }

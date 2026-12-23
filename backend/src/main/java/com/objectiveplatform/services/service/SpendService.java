@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 import com.objectiveplatform.services.model.SpendDetail;
+import com.objectiveplatform.services.model.SpendFilter;
 import com.objectiveplatform.services.model.SpendSummary;
 import com.objectiveplatform.services.model.SpendSummary.SpendMonth;
 import com.objectiveplatform.services.model.SpendSummary.SpendMonthChannel;
@@ -25,12 +26,12 @@ public class SpendService {
     this.spendRepository = spendRepository;
   }
 
-  public List<SpendDetail> spendDetails(String client, LocalDate fromDate, LocalDate toDate, List<String> channels, int page, int size) {
-    return spendRepository.findSpendDetails(client, fromDate, toDate, channels, page, size);
+  public List<SpendDetail> spendDetails(SpendFilter spendFilter, int page, int size) {
+    return spendRepository.findSpendDetails(spendFilter, page, size);
   }
 
-  public SpendSummary spendSummary(String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {
-    List<SpendMonthChannel> spendByMonthAndChannels = spendRepository.findSpendByMonthAndChannels(client, fromDate, toDate, channels);
+  public SpendSummary spendSummary(SpendFilter spendFilter) {
+    List<SpendMonthChannel> spendByMonthAndChannels = spendRepository.findSpendByMonthAndChannels(spendFilter);
 
     BigDecimal totalSpend = BigDecimal.ZERO;
     long totalImpressions = 0;

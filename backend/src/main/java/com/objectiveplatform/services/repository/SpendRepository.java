@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import com.objectiveplatform.services.model.DateRange;
 import com.objectiveplatform.services.model.SpendDetail;
 import com.objectiveplatform.services.model.SpendRow;
+import com.objectiveplatform.services.model.SpendSummary.SpendMonthChannel;
 
 @Repository
 public class SpendRepository {
@@ -72,26 +73,11 @@ public class SpendRepository {
 
   public List<SpendDetail> getSpendDetails(String client, LocalDate fromDate, LocalDate toDate, List<String> channels, int page, int size) {
     List<Object> params = new ArrayList<>();
-    params.add(client);
 
     StringBuilder sql = new StringBuilder(
-      "SELECT spend_date, channel, campaign, spend, impressions FROM t_spend " +
-      "WHERE client = ? ");
+      "SELECT spend_date, channel, campaign, spend, impressions FROM t_spend ");
 
-    if (fromDate != null) {
-      sql.append("AND spend_date >= ? ");
-      params.add(fromDate);
-    }
-
-    if (toDate != null) {
-      sql.append("AND spend_date <= ? ");
-      params.add(toDate);
-    }
-
-    if (channels != null && !channels.isEmpty()) {
-      sql.append("AND channel = ANY(?) ");
-      params.add(channels.toArray(String[]::new));
-    }
+    appendFilters(sql, params, client, fromDate, toDate, channels);
 
     sql.append("ORDER BY spend_date, channel, campaign LIMIT ? OFFSET ?");
 
@@ -108,11 +94,54 @@ public class SpendRepository {
     ), params.toArray());
   }
 
+  public List<SpendMonthChannel> getSpendByMonthAndChannels(String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {
+    List<Object> params = new ArrayList<>();
+
+    StringBuilder sql = new StringBuilder(
+      "SELECT to_char(spend_date, 'YYYY-MM') AS month, channel, " +
+      "SUM(spend) AS spend, SUM(impressions) as impressions " +
+      "FROM t_spend "
+    );
+
+    appendFilters(sql, params, client, fromDate, toDate, channels);
+
+    sql.append("GROUP BY month, channel ORDER BY month, channel");
+
+    return jdbcTemplate.query(sql.toString(), (ResultSet rs, int rowNum) -> new SpendMonthChannel(
+      rs.getString("month"),
+      rs.getString("channel"),
+      rs.getBigDecimal("spend"),
+      rs.getLong("impressions"),
+      calculateCPM(rs.getBigDecimal("spend"), rs.getLong("impressions"))
+    ), params.toArray());
+  }
+
+  // TODO: refactor
   private static BigDecimal calculateCPM(BigDecimal spend, long impressions) {
     if (impressions == 0)
       return null;
 
     return spend.multiply(BigDecimal.valueOf(1000))
       .divide(BigDecimal.valueOf(impressions), 2, RoundingMode.HALF_UP);
+  }
+
+  private void appendFilters(StringBuilder sql, List<Object> params, String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {
+    sql.append("WHERE client = ? ");
+    params.add(client);
+
+    if (fromDate != null) {
+      sql.append("AND spend_date >= ? ");
+      params.add(fromDate);
+    }
+
+    if (toDate != null) {
+      sql.append("AND spend_date <= ? ");
+      params.add(toDate);
+    }
+
+    if (channels != null && !channels.isEmpty()) {
+      sql.append("AND channel = ANY(?) ");
+      params.add(channels.toArray(String[]::new));
+    }
   }
 }

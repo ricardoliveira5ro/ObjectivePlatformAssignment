@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.objectiveplatform.services.model.SpendDetail;
+import com.objectiveplatform.services.model.SpendSummary;
 import com.objectiveplatform.services.service.SpendService;
 
 @RestController
@@ -38,5 +39,19 @@ public class SpendController {
       return ResponseEntity.badRequest().build();
 
     return ResponseEntity.ok(spendService.spendDetails(client, fromDate, toDate, channels, page, size));
+  }
+
+  @GetMapping("/summary")
+  public ResponseEntity<SpendSummary> spendSummary(
+    @RequestParam String client,
+    @RequestParam(name = "from", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
+    @RequestParam(name = "to", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
+    @RequestParam(name = "channel", required = false) List<String> channels
+  ) {
+    
+    if (client.isBlank() || (fromDate != null && toDate != null && fromDate.isAfter(toDate)))
+      return ResponseEntity.badRequest().build();
+
+    return ResponseEntity.ok(spendService.spendSummary(client, fromDate, toDate, channels));
   }
 }

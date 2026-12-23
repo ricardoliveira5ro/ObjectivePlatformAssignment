@@ -3,12 +3,16 @@ package com.objectiveplatform.services.service;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -19,6 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.objectiveplatform.services.model.SpendDetail;
 import com.objectiveplatform.services.model.SpendRow;
 import com.objectiveplatform.services.model.SpendRowsCounters;
+import com.objectiveplatform.services.model.SpendSummary;
+import com.objectiveplatform.services.model.SpendSummary.SpendMonth;
+import com.objectiveplatform.services.model.SpendSummary.SpendMonthChannel;
+import com.objectiveplatform.services.model.SpendSummary.SpendTotals;
 import com.objectiveplatform.services.repository.SpendRepository;
 
 @Service
@@ -79,5 +87,51 @@ public class SpendService {
 
   public List<SpendDetail> spendDetails(String client, LocalDate fromDate, LocalDate toDate, List<String> channels, int page, int size) {
     return spendRepository.getSpendDetails(client, fromDate, toDate, channels, page, size);
+  }
+
+  public SpendSummary spendSummary(String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {
+    List<SpendMonthChannel> spendByMonthAndChannels = spendRepository.getSpendByMonthAndChannels(client, fromDate, toDate, channels);
+
+    BigDecimal totalSpend = BigDecimal.ZERO;
+    long totalImpressions = 0;
+
+    Map<String, SpendMonth> spendMonthMap = new LinkedHashMap<>();
+    for (SpendMonthChannel monthChannel : spendByMonthAndChannels) {
+      spendMonthMap.merge(
+        monthChannel.month(),
+        new SpendMonth(monthChannel.month(), monthChannel.spend(), monthChannel.impressions(), null),
+        (SpendMonth existing, SpendMonth added) -> new SpendMonth(
+          existing.month(),
+          existing.spend().add(added.spend()),
+          existing.impressions() + added.impressions(),
+          null
+        )
+      );
+
+      totalSpend = totalSpend.add(monthChannel.spend());
+      totalImpressions += monthChannel.impressions();
+    }
+
+    // Calculate cpms
+    List<SpendMonth> spendMonths = spendMonthMap.values().stream()
+      .map(sm -> new SpendMonth(sm.month(), sm.spend(), sm.impressions(), calculateCPM(sm.spend(), sm.impressions())))
+      .toList();
+
+    SpendTotals spendTotals = new SpendTotals(
+      totalSpend,
+      totalImpressions,
+      calculateCPM(totalSpend, totalImpressions)
+    );
+
+    return new SpendSummary(spendTotals, spendMonths, spendByMonthAndChannels);
+  }
+
+  // TODO: refactor
+  private static BigDecimal calculateCPM(BigDecimal spend, long impressions) {
+    if (impressions == 0)
+      return null;
+
+    return spend.multiply(BigDecimal.valueOf(1000))
+      .divide(BigDecimal.valueOf(impressions), 2, RoundingMode.HALF_UP);
   }
 }

@@ -1,5 +1,6 @@
 package com.objectiveplatform.services.controller;
 
+import static com.objectiveplatform.services.TestUsers.ADMIN;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -63,7 +64,7 @@ class SpendDetailsControllerTest {
 
   @Test
   void firstPageHasTheFirstRowsInOrderAndTheTotals() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", CLIENT).param("size", "2"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "2"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.page").value(0))
         .andExpect(jsonPath("$.size").value(2))
@@ -85,7 +86,7 @@ class SpendDetailsControllerTest {
   @Test
   void nextPagesFollowOnWithoutGapsOrOverlap() throws Exception {
     // same date and channel: campaign B after A
-    mockMvc.perform(get("/api/spend").param("client", CLIENT).param("size", "2").param("page", "1"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "2").param("page", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.page").value(1))
         .andExpect(jsonPath("$.rows.length()").value(2))
@@ -94,7 +95,7 @@ class SpendDetailsControllerTest {
         .andExpect(jsonPath("$.rows[1].spendDate").value("2024-01-02"));
 
     // the last page is shorter
-    mockMvc.perform(get("/api/spend").param("client", CLIENT).param("size", "2").param("page", "2"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "2").param("page", "2"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.rows.length()").value(1))
         .andExpect(jsonPath("$.rows[0].spendDate").value("2024-01-03"))
@@ -104,7 +105,7 @@ class SpendDetailsControllerTest {
   @Test
   void sameRequestGivesTheSameOrder() throws Exception {
     for (int i = 0; i < 3; i++) {
-      mockMvc.perform(get("/api/spend").param("client", CLIENT).param("size", "5"))
+      mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "5"))
           .andExpect(jsonPath("$.rows[0].channel").value("Radio"))
           .andExpect(jsonPath("$.rows[1].campaign").value("A"))
           .andExpect(jsonPath("$.rows[2].campaign").value("B"))
@@ -115,7 +116,7 @@ class SpendDetailsControllerTest {
 
   @Test
   void pageAfterTheLastIsEmptyButKeepsTheTotals() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", CLIENT).param("size", "2").param("page", "3"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "2").param("page", "3"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.rows.length()").value(0))
         .andExpect(jsonPath("$.totalSize").value(5))
@@ -124,14 +125,14 @@ class SpendDetailsControllerTest {
 
   @Test
   void exactlyFullPagesAreNotRoundedUp() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", CLIENT).param("size", "5"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "5"))
         .andExpect(jsonPath("$.rows.length()").value(5))
         .andExpect(jsonPath("$.totalPages").value(1));
   }
 
   @Test
   void defaultPageAndSizeAreUsed() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", CLIENT))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.page").value(0))
         .andExpect(jsonPath("$.size").value(50))
@@ -141,7 +142,7 @@ class SpendDetailsControllerTest {
 
   @Test
   void filtersApplyToTheRowsAndTheCount() throws Exception {
-    mockMvc.perform(get("/api/spend")
+    mockMvc.perform(get("/api/spend").with(ADMIN)
             .param("client", CLIENT)
             .param("from", "2024-01-01")
             .param("to", "2024-01-01")
@@ -156,7 +157,7 @@ class SpendDetailsControllerTest {
 
   @Test
   void zeroImpressionsGiveNoCpm() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", CLIENT).param("channel", "Print"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("channel", "Print"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.rows[0].impressions").value(0))
         .andExpect(jsonPath("$.rows[0].cpm").isEmpty());
@@ -164,7 +165,7 @@ class SpendDetailsControllerTest {
 
   @Test
   void unknownClientHasNoRowsAndNoPages() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", "Nobody Ltd"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", "Nobody Ltd"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.rows.length()").value(0))
         .andExpect(jsonPath("$.totalSize").value(0))
@@ -173,13 +174,13 @@ class SpendDetailsControllerTest {
 
   @Test
   void negativePageIsRejected() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", CLIENT).param("page", "-1"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("page", "-1"))
         .andExpect(status().isBadRequest());
   }
 
   @Test
   void zeroSizeIsRejected() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", CLIENT).param("size", "0"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "0"))
         .andExpect(status().isBadRequest());
   }
 

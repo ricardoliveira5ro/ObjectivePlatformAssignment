@@ -1,5 +1,6 @@
 package com.objectiveplatform.services.controller;
 
+import static com.objectiveplatform.services.TestUsers.ADMIN;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,25 +23,25 @@ class SpendControllerTest {
 
   @Test
   void missingClientIsRejected() throws Exception {
-    mockMvc.perform(get("/api/spend"))
+    mockMvc.perform(get("/api/spend").with(ADMIN))
         .andExpect(status().isBadRequest());
   }
 
   @Test
   void blankClientIsRejected() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", " "))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", " "))
         .andExpect(status().isBadRequest());
   }
 
   @Test
   void badDateIsRejected() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", "Aster Foods").param("from", "2024-13-01"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", "Aster Foods").param("from", "2024-13-01"))
         .andExpect(status().isBadRequest());
   }
 
   @Test
   void fromAfterToIsRejected() throws Exception {
-    mockMvc.perform(get("/api/spend")
+    mockMvc.perform(get("/api/spend").with(ADMIN)
             .param("client", "Aster Foods")
             .param("from", "2024-03-02")
             .param("to", "2024-03-01"))
@@ -49,10 +50,10 @@ class SpendControllerTest {
 
   @Test
   void onlyOneDateIsAccepted() throws Exception {
-    mockMvc.perform(get("/api/spend").param("client", "Aster Foods").param("from", "2024-03-01"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", "Aster Foods").param("from", "2024-03-01"))
         .andExpect(status().isOk());
 
-    mockMvc.perform(get("/api/spend").param("client", "Aster Foods").param("to", "2024-03-01"))
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", "Aster Foods").param("to", "2024-03-01"))
         .andExpect(status().isOk());
   }
 }

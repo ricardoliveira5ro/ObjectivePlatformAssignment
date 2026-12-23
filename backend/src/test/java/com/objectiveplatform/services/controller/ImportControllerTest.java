@@ -1,6 +1,7 @@
 package com.objectiveplatform.services.controller;
 
 import static org.awaitility.Awaitility.await;
+import static com.objectiveplatform.services.TestUsers.ADMIN;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,7 +53,7 @@ class ImportControllerTest {
   void uploadStartsAnImportThatCanBeFollowed() throws Exception {
     MockMultipartFile file = new MockMultipartFile("file", "spend.csv", "text/csv", CSV.getBytes(StandardCharsets.UTF_8));
 
-    String body = mockMvc.perform(multipart("/api/imports").file(file))
+    String body = mockMvc.perform(multipart("/api/imports").with(ADMIN).file(file))
         .andExpect(status().isAccepted())
         .andReturn().getResponse().getContentAsString();
     long id = Long.parseLong(body);
@@ -60,7 +61,7 @@ class ImportControllerTest {
     await().atMost(Duration.ofSeconds(30))
         .until(() -> importRepository.findImportById(id).orElseThrow().status() != SpendImportStatus.RUNNING);
 
-    mockMvc.perform(get("/api/imports/{id}", id))
+    mockMvc.perform(get("/api/imports/{id}", id).with(ADMIN))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.spendImportId").value(id))
         .andExpect(jsonPath("$.fileName").value("spend.csv"))
@@ -75,19 +76,19 @@ class ImportControllerTest {
   void emptyFileIsRejected() throws Exception {
     MockMultipartFile empty = new MockMultipartFile("file", "empty.csv", "text/csv", new byte[0]);
 
-    mockMvc.perform(multipart("/api/imports").file(empty))
+    mockMvc.perform(multipart("/api/imports").with(ADMIN).file(empty))
         .andExpect(status().isBadRequest());
   }
 
   @Test
   void missingFileIsRejected() throws Exception {
-    mockMvc.perform(multipart("/api/imports"))
+    mockMvc.perform(multipart("/api/imports").with(ADMIN))
         .andExpect(status().isBadRequest());
   }
 
   @Test
   void unknownImportIsNotFound() throws Exception {
-    mockMvc.perform(get("/api/imports/{id}", 999_999))
+    mockMvc.perform(get("/api/imports/{id}", 999_999).with(ADMIN))
         .andExpect(status().isNotFound());
   }
 
@@ -98,7 +99,7 @@ class ImportControllerTest {
       newest = importRepository.createImport("spend-" + i + ".csv");
     }
 
-    mockMvc.perform(get("/api/imports"))
+    mockMvc.perform(get("/api/imports").with(ADMIN))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(10))
         .andExpect(jsonPath("$[0].spendImportId").value(newest))

@@ -1,5 +1,6 @@
 package com.objectiveplatform.services.controller;
 
+import static com.objectiveplatform.services.TestUsers.ADMIN;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,7 +49,7 @@ class OptionsControllerTest {
         row("Aster Foods", LocalDate.of(2025, 12, 28), "TV"),
         row("Bolt Motors", LocalDate.of(2024, 5, 2), "Print")));
 
-    mockMvc.perform(get("/api/options"))
+    mockMvc.perform(get("/api/options").with(ADMIN))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.clients.length()").value(2))
         .andExpect(jsonPath("$.clients[0]").value("Aster Foods"))
@@ -63,7 +64,7 @@ class OptionsControllerTest {
 
   @Test
   void optionsOnAnEmptyTableAreEmpty() throws Exception {
-    mockMvc.perform(get("/api/options"))
+    mockMvc.perform(get("/api/options").with(ADMIN))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.clients.length()").value(0))
         .andExpect(jsonPath("$.channels.length()").value(0))

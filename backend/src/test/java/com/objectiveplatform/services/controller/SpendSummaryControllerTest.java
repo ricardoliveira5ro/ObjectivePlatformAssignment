@@ -1,5 +1,6 @@
 package com.objectiveplatform.services.controller;
 
+import static com.objectiveplatform.services.TestUsers.ADMIN;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -68,7 +69,7 @@ class SpendSummaryControllerTest {
 
   @Test
   void summaryHasTotalsMonthsAndMonthChannels() throws Exception {
-    mockMvc.perform(get("/api/spend/summary").param("client", CLIENT))
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN).param("client", CLIENT))
         .andExpect(status().isOk())
         // totals = sum of everything, CPM from the sums (not an average of CPMs)
         .andExpect(jsonPath("$.spendTotals.spend").value(1650.00))
@@ -103,20 +104,20 @@ class SpendSummaryControllerTest {
   @Test
   void cpmRoundsHalfUpToTwoDecimals() throws Exception {
     // Radio: 1.00 x 1000 / 8000 = 0.125 -> 0.13 (half-even would give 0.12)
-    mockMvc.perform(get("/api/spend/summary").param("client", CLIENT).param("channel", "Radio"))
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN).param("client", CLIENT).param("channel", "Radio"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.spendTotals.cpm").value(0.13));
 
     // 10.00 x 1000 / 3 = 3333.333... -> 3333.33
     spendRepository.insertSpendRecords(List.of(row("Cobalt Bank", "2024-01-01", "TV", "A", "10.00", 3)));
-    mockMvc.perform(get("/api/spend/summary").param("client", "Cobalt Bank"))
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN).param("client", "Cobalt Bank"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.spendTotals.cpm").value(3333.33));
   }
 
   @Test
   void zeroImpressionsGiveANullCpm() throws Exception {
-    mockMvc.perform(get("/api/spend/summary").param("client", CLIENT).param("channel", "Print"))
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN).param("client", CLIENT).param("channel", "Print"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.spendTotals.spend").value(50.00))
         .andExpect(jsonPath("$.spendTotals.impressions").value(0))
@@ -128,7 +129,7 @@ class SpendSummaryControllerTest {
   @Test
   void datesAreInclusiveAtBothEnds() throws Exception {
     // keeps Jan 31 and Feb 29 (the edges), drops Jan 1, Jan 15 and Mar 1
-    mockMvc.perform(get("/api/spend/summary")
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN)
             .param("client", CLIENT)
             .param("from", "2024-01-31")
             .param("to", "2024-02-29"))
@@ -143,7 +144,7 @@ class SpendSummaryControllerTest {
 
   @Test
   void oneChannelKeepsOnlyThatChannel() throws Exception {
-    mockMvc.perform(get("/api/spend/summary").param("client", CLIENT).param("channel", "TV"))
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN).param("client", CLIENT).param("channel", "TV"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.spendTotals.spend").value(1599.00))
         .andExpect(jsonPath("$.spendTotals.impressions").value(91000))
@@ -156,7 +157,7 @@ class SpendSummaryControllerTest {
 
   @Test
   void twoChannelsKeepBoth() throws Exception {
-    mockMvc.perform(get("/api/spend/summary")
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN)
             .param("client", CLIENT)
             .param("channel", "TV")
             .param("channel", "Print"))
@@ -169,7 +170,7 @@ class SpendSummaryControllerTest {
 
   @Test
   void unknownClientGivesAnEmptySummary() throws Exception {
-    mockMvc.perform(get("/api/spend/summary").param("client", "Nobody"))
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN).param("client", "Nobody"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.spendTotals.spend").value(0))
         .andExpect(jsonPath("$.spendTotals.impressions").value(0))
@@ -180,13 +181,13 @@ class SpendSummaryControllerTest {
 
   @Test
   void missingClientIsRejected() throws Exception {
-    mockMvc.perform(get("/api/spend/summary"))
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN))
         .andExpect(status().isBadRequest());
   }
 
   @Test
   void fromAfterToIsRejected() throws Exception {
-    mockMvc.perform(get("/api/spend/summary")
+    mockMvc.perform(get("/api/spend/summary").with(ADMIN)
             .param("client", CLIENT)
             .param("from", "2024-03-02")
             .param("to", "2024-03-01"))

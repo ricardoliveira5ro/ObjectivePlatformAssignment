@@ -66,7 +66,19 @@ cd backend && ./mvnw test -DfullImport=true
 - Re-importing is slower because every row hits `ON CONFLICT DO UPDATE`, which writes a new version of the row. It's the worst case, and still under 5 minutes.
 - The upload itself takes a few seconds; the time above is `finished_at − started_at` of the import.
 
-TODO: summary / first page / last page response times for Aster Foods.
+**Reading Aster Foods** (2,002,613 rows, the biggest client), all dates and channels, timed with `curl -w '%{time_total}'` against the backend in Docker, 5 runs each:
+
+| Request | Time |
+|---|---|
+| Summary (`/api/spend/summary`: totals, 36 months, 432 month × channel rows) | **0.53–0.56 s** |
+| First page of rows (`page=0`, 50 rows) | **0.18–0.19 s** |
+| Last page of rows (`page=40052`, 13 rows) | **1.75–1.87 s** |
+| Options (`/api/options`) | 0.77–0.83 s |
+
+- **No extra index was needed.** The summary is one `GROUP BY` month and channel over the client's rows; the first page walks the primary key index `(client, spend_date, channel, campaign)` and stops after 50 rows (0.26 ms in `EXPLAIN ANALYZE`).
+- **The first page is mostly the `count(*)`** for the total number of pages (~0.2 s on its own); without it the page took 0.008 s.
+- **The last page is slow because of `OFFSET`:** Postgres reads all 2M rows of the client, sorts them (on disk, ~38 MB per worker) and throws away the first 2,002,600. It's under 3 s, so it stays. The fix would be keyset pagination ("the 50 rows after this one"), which is equally fast on every page but can't jump to page N.
+- Totals checked against a direct `SUM` in Postgres: spend 5,006,304,596.38, impressions 479,780,870,463, CPM 10.43.
 
 ## Database
 
@@ -79,7 +91,7 @@ Two tables, created by Flyway migrations when the backend starts.
 - **`CHECK` constraints** so spend and impressions can't be negative. The import already rejects these rows; this is a second line of defence.
 - **Rows are written in batches of 1,000**, and the whole import runs in **one transaction**, so a file that fails halfway leaves nothing behind.
 - **One import at a time:** the import takes a Postgres advisory lock (`pg_try_advisory_xact_lock`) at the start of its transaction. A second import gets `false` and is refused at once instead of waiting. The lock lives in the database, so it also holds with two copies of the backend, and it's released automatically at commit or rollback.
-- **No extra indexes yet**, only the primary key's. Indexes for the summary and the pages come once they're measured with the full file, because every extra index also slows down the import.
+- **No extra indexes**, only the primary key's. Measured with the full file, the summary and the pages are fast enough without them (see Measurements), and every extra index would also slow down the import.
 
 **`t_spend_import`** (`V2__SPEND_IMPORT_TABLE.sql`): one row per import: file name, status (`RUNNING`, then `DONE` or `FAILED`), progress in percent, the three counters (rows read, valid, invalid), the error message if it failed, and when it started and finished. The frontend reads it to show the last 10 imports.
 
@@ -91,6 +103,27 @@ Two tables, created by Flyway migrations when the backend starts.
 - When the import finishes, the row becomes `DONE` with the counters. If it fails, the row becomes `FAILED` with the error, and the data is rolled back as described above.
 - **A second upload while one is running** is accepted (`202`), but that import ends `FAILED` with "Another import is already running". It's refused, not queued.
 - **If the backend restarts during an import**, the database rolls the import back. When the backend starts again, any import still `RUNNING` is marked `FAILED` ("Interrupted by a restart"), so it doesn't stay `RUNNING` forever.
+
+## API
+
+All read endpoints filter the same way: `client` is required (missing or blank → `400`); `from` and `to` are optional ISO dates (`2024-03-01`), **inclusive**, and `from` after `to` → `400`; `channel` can be repeated (`&channel=TV&channel=Radio`), none means all channels.
+
+```bash
+curl http://localhost:8080/api/options
+```
+The clients, the channels, and the first and last date: everything the filters need.
+
+```bash
+curl 'http://localhost:8080/api/spend/summary?client=Aster%20Foods&from=2024-01-01&to=2024-12-31&channel=TV'
+```
+`spendTotals`, `spendMonths` (months as `2024-03`, for the chart) and `spendMonthChannels` (for the table), each with spend, impressions and CPM.
+
+```bash
+curl 'http://localhost:8080/api/spend?client=Aster%20Foods&page=0&size=50'
+```
+One page of rows, sorted by date, channel and campaign, each with its CPM, plus `page`, `size`, `totalSize` (rows matching the filter) and `totalPages`. `page` starts at 0 (default 0), `size` defaults to 50; `page < 0` or `size < 1` → `400`. A page past the end is empty. Clicking a month on the screen is the same call with `from`/`to` set to that month.
+
+**CPM** = total spend × 1000 ÷ total impressions, rounded half-up to 2 decimals. It's always computed from the **sums**, never by averaging or adding up other CPMs. With 0 impressions (Print and Cinema always have 0) it's **`null`**: there's nothing to divide by, and `0` would wrongly say "free".
 
 ## Decisions
 

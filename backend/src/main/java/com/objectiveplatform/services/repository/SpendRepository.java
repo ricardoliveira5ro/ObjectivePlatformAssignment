@@ -94,6 +94,17 @@ public class SpendRepository {
     ), params.toArray());
   }
 
+  public long countSpendDetails(SpendFilter spendFilter) {
+    List<Object> params = new ArrayList<>();
+
+    StringBuilder sql = new StringBuilder(
+      "SELECT COUNT(*) FROM t_spend ");
+
+    appendFilters(sql, params, spendFilter);
+
+    return jdbcTemplate.queryForObject(sql.toString(), Long.class, params.toArray());
+  }
+
   public List<SpendMonthChannel> findSpendByMonthAndChannels(SpendFilter spendFilter) {
     List<Object> params = new ArrayList<>();
 

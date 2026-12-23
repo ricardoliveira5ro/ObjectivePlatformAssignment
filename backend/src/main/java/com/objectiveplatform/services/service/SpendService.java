@@ -1,7 +1,6 @@
 package com.objectiveplatform.services.service;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +8,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 import com.objectiveplatform.services.model.SpendDetail;
+import com.objectiveplatform.services.model.SpendDetailsResponse;
 import com.objectiveplatform.services.model.SpendFilter;
 import com.objectiveplatform.services.model.SpendSummary;
 import com.objectiveplatform.services.model.SpendSummary.SpendMonth;
@@ -26,8 +26,12 @@ public class SpendService {
     this.spendRepository = spendRepository;
   }
 
-  public List<SpendDetail> spendDetails(SpendFilter spendFilter, int page, int size) {
-    return spendRepository.findSpendDetails(spendFilter, page, size);
+  public SpendDetailsResponse spendDetails(SpendFilter spendFilter, int page, int size) {
+    List<SpendDetail> spendDetails = spendRepository.findSpendDetails(spendFilter, page, size);
+    long totalSize = spendRepository.countSpendDetails(spendFilter);
+    long totalPages = Math.ceilDiv(totalSize, size);
+
+    return new SpendDetailsResponse(spendDetails, page, size, totalPages, totalSize);
   }
 
   public SpendSummary spendSummary(SpendFilter spendFilter) {

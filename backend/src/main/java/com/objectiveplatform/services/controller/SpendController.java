@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.objectiveplatform.services.model.SpendDetail;
+import com.objectiveplatform.services.model.SpendDetailsResponse;
 import com.objectiveplatform.services.model.SpendFilter;
 import com.objectiveplatform.services.model.SpendSummary;
 import com.objectiveplatform.services.service.SpendService;
@@ -27,7 +27,7 @@ public class SpendController {
   }
   
   @GetMapping
-  public ResponseEntity<List<SpendDetail>> getSpendDetails(
+  public ResponseEntity<SpendDetailsResponse> getSpendDetails(
     @RequestParam String client,
     @RequestParam(name = "from", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
     @RequestParam(name = "to", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
@@ -35,6 +35,9 @@ public class SpendController {
     @RequestParam(defaultValue = "0") int page,
     @RequestParam(defaultValue = "50") int size
   ) {
+    if (page < 0 || size < 1)
+      return ResponseEntity.badRequest().build();
+
     SpendFilter filter = new SpendFilter(client, fromDate, toDate, channels);
 
     if (!filter.isValid())

@@ -26,7 +26,7 @@ public class SpendController {
   }
   
   @GetMapping
-  public ResponseEntity<List<SpendDetail>> spendFilter(
+  public ResponseEntity<List<SpendDetail>> getSpendDetails(
     @RequestParam String client,
     @RequestParam(name = "from", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
     @RequestParam(name = "to", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
@@ -34,24 +34,26 @@ public class SpendController {
     @RequestParam(defaultValue = "0") int page,
     @RequestParam(defaultValue = "50") int size
   ) {
-    
-    if (client.isBlank() || (fromDate != null && toDate != null && fromDate.isAfter(toDate)))
+    if (isInvalidFilter(client, fromDate, toDate))
       return ResponseEntity.badRequest().build();
 
     return ResponseEntity.ok(spendService.spendDetails(client, fromDate, toDate, channels, page, size));
   }
 
   @GetMapping("/summary")
-  public ResponseEntity<SpendSummary> spendSummary(
+  public ResponseEntity<SpendSummary> getSpendSummary(
     @RequestParam String client,
     @RequestParam(name = "from", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
     @RequestParam(name = "to", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
     @RequestParam(name = "channel", required = false) List<String> channels
   ) {
-    
-    if (client.isBlank() || (fromDate != null && toDate != null && fromDate.isAfter(toDate)))
+    if (isInvalidFilter(client, fromDate, toDate))
       return ResponseEntity.badRequest().build();
 
     return ResponseEntity.ok(spendService.spendSummary(client, fromDate, toDate, channels));
+  }
+
+  private static boolean isInvalidFilter(String client, LocalDate fromDate, LocalDate toDate) {
+    return client.isBlank() || (fromDate != null && toDate != null && fromDate.isAfter(toDate));
   }
 }

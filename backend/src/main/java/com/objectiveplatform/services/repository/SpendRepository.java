@@ -1,7 +1,5 @@
 package com.objectiveplatform.services.repository;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -16,6 +14,7 @@ import com.objectiveplatform.services.model.DateRange;
 import com.objectiveplatform.services.model.SpendDetail;
 import com.objectiveplatform.services.model.SpendRow;
 import com.objectiveplatform.services.model.SpendSummary.SpendMonthChannel;
+import com.objectiveplatform.services.util.SpendUtils;
 
 @Repository
 public class SpendRepository {
@@ -48,21 +47,21 @@ public class SpendRepository {
     );
   }
 
-  public List<String> getClients() {
+  public List<String> findClients() {
     String sql = "SELECT DISTINCT client FROM t_spend " + 
       "ORDER BY client";
     
     return jdbcTemplate.queryForList(sql, String.class);
   }
 
-  public List<String> getChannels() {
-    String sql = "SELECT DISTINCT(channel) FROM t_spend " + 
+  public List<String> findChannels() {
+    String sql = "SELECT DISTINCT channel FROM t_spend " + 
       "ORDER BY channel";
     
     return jdbcTemplate.queryForList(sql, String.class);
   }
 
-  public DateRange getDateRange() {
+  public DateRange findDateRange() {
     String sql = "SELECT MIN(spend_date) as fromDate, MAX(spend_date) as toDate FROM t_spend ";
     
     return jdbcTemplate.queryForObject(sql, (ResultSet rs, int rowNum) -> new DateRange(
@@ -71,7 +70,7 @@ public class SpendRepository {
     ));
   }
 
-  public List<SpendDetail> getSpendDetails(String client, LocalDate fromDate, LocalDate toDate, List<String> channels, int page, int size) {
+  public List<SpendDetail> findSpendDetails(String client, LocalDate fromDate, LocalDate toDate, List<String> channels, int page, int size) {
     List<Object> params = new ArrayList<>();
 
     StringBuilder sql = new StringBuilder(
@@ -90,11 +89,11 @@ public class SpendRepository {
       rs.getString("campaign"),
       rs.getBigDecimal("spend"),
       rs.getLong("impressions"),
-      calculateCPM(rs.getBigDecimal("spend"), rs.getLong("impressions"))
+      SpendUtils.calculateCPM(rs.getBigDecimal("spend"), rs.getLong("impressions"))
     ), params.toArray());
   }
 
-  public List<SpendMonthChannel> getSpendByMonthAndChannels(String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {
+  public List<SpendMonthChannel> findSpendByMonthAndChannels(String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {
     List<Object> params = new ArrayList<>();
 
     StringBuilder sql = new StringBuilder(
@@ -112,17 +111,8 @@ public class SpendRepository {
       rs.getString("channel"),
       rs.getBigDecimal("spend"),
       rs.getLong("impressions"),
-      calculateCPM(rs.getBigDecimal("spend"), rs.getLong("impressions"))
+      SpendUtils.calculateCPM(rs.getBigDecimal("spend"), rs.getLong("impressions"))
     ), params.toArray());
-  }
-
-  // TODO: refactor
-  private static BigDecimal calculateCPM(BigDecimal spend, long impressions) {
-    if (impressions == 0)
-      return null;
-
-    return spend.multiply(BigDecimal.valueOf(1000))
-      .divide(BigDecimal.valueOf(impressions), 2, RoundingMode.HALF_UP);
   }
 
   private void appendFilters(StringBuilder sql, List<Object> params, String client, LocalDate fromDate, LocalDate toDate, List<String> channels) {

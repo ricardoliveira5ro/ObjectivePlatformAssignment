@@ -14,11 +14,11 @@ import com.objectiveplatform.services.repository.ImportRepository;
 @Service
 public class ImportJob {
   
-  private final SpendService spendService;
+  private final SpendImportService spendImportService;
   private final ImportRepository importRepository;
 
-  public ImportJob(SpendService spendService, ImportRepository importRepository) {
-    this.spendService = spendService;
+  public ImportJob(SpendImportService spendImportService, ImportRepository importRepository) {
+    this.spendImportService = spendImportService;
     this.importRepository = importRepository;
   }
 
@@ -29,7 +29,7 @@ public class ImportJob {
         importRepository.updateProgress(importId, p);
       };
 
-      SpendRowsCounters counters = spendService.importSpendRecords(filePath, progressConsumer);
+      SpendRowsCounters counters = spendImportService.importSpendRecords(filePath, progressConsumer);
       importRepository.finishImport(importId, counters);
     
     } catch (Exception e) {

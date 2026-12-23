@@ -18,10 +18,10 @@ public class OptionsService {
   }
 
   public SpendOptions getOptions() {
-    List<String> clients = spendRepository.getClients();
-    List<String> channels = spendRepository.getChannels();
+    List<String> clients = spendRepository.findClients();
+    List<String> channels = spendRepository.findChannels();
 
-    DateRange dateRange = spendRepository.getDateRange();
+    DateRange dateRange = spendRepository.findDateRange();
 
     return new SpendOptions(clients, dateRange.fromDate(), dateRange.toDate(), channels);
   }

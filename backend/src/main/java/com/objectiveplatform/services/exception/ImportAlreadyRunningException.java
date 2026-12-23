@@ -1,4 +1,4 @@
-package com.objectiveplatform.services.service;
+package com.objectiveplatform.services.exception;
 
 public class ImportAlreadyRunningException extends RuntimeException {
 

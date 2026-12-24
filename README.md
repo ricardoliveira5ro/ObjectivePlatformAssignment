@@ -21,23 +21,29 @@ For SQL access:
 docker compose exec database psql -U objectiveplatform_user objectiveplatform_db
 ```
 
-**Importing a file:** upload it, and the import runs in the background. The answer is the import's id (`202 Accepted`):
+**Users:** every `/api` call needs a login (HTTP Basic). These are test users, so their passwords are here on purpose:
+
+| User | Password | Sees | May upload |
+|---|---|---|---|
+| `admin` | `adminpassword` | Every client | Yes |
+| `Anna` | `annapassword` | Aster Foods, Cobalt Bank | No |
+| `Ben` | `benpassword` | Bluebird Telecom | No |
+
+**Importing a file:** as `admin`, upload it, and the import runs in the background. The answer is the import's id (`202 Accepted`):
 
 ```bash
-curl -F file=@data/spend-full.csv http://localhost:8080/api/imports
+curl -u admin:adminpassword -F file=@data/spend-full.csv http://localhost:8080/api/imports
 ```
 
 Follow one import (status `RUNNING`, `DONE` or `FAILED`, and progress in percent), or list the last 10:
 
 ```bash
-curl http://localhost:8080/api/imports/1
+curl -u admin:adminpassword http://localhost:8080/api/imports/1
 ```
 
 ```bash
-curl http://localhost:8080/api/imports
+curl -u admin:adminpassword http://localhost:8080/api/imports
 ```
-
-**Users:** TODO
 
 **Tests:** 
 
@@ -66,15 +72,16 @@ cd backend && ./mvnw test -DfullImport=true
 - Re-importing is slower because every row hits `ON CONFLICT DO UPDATE`, which writes a new version of the row. It's the worst case, and still under 5 minutes.
 - The upload itself takes a few seconds; the time above is `finished_at − started_at` of the import.
 
-**Reading Aster Foods** (2,002,613 rows, the biggest client), all dates and channels, timed with `curl -w '%{time_total}'` against the backend in Docker, 5 runs each:
+**Reading Aster Foods** (2,002,613 rows, the biggest client), all dates and channels, timed with `curl -w '%{time_total}'` against the backend in Docker, logged in as Anna, 5 runs each:
 
 | Request | Time |
 |---|---|
-| Summary (`/api/spend/summary`: totals, 36 months, 432 month × channel rows) | **0.53–0.56 s** |
-| First page of rows (`page=0`, 50 rows) | **0.18–0.19 s** |
-| Last page of rows (`page=40052`, 13 rows) | **1.75–1.87 s** |
-| Options (`/api/options`) | 0.77–0.83 s |
+| Summary (`/api/spend/summary`: totals, 36 months, 432 month × channel rows) | **0.64–0.70 s** |
+| First page of rows (`page=0`, 50 rows) | **0.24–0.29 s** |
+| Last page of rows (`page=40052`, 13 rows) | **1.0–2.1 s** |
+| Options (`/api/options`), Anna's two clients | 0.95–1.0 s |
 
+- **The login costs about 0.07 s of every request.** HTTP Basic sends the password each time, and BCrypt is slow on purpose. Measured with a call that does almost nothing else: 0.076 s, against 0.005 s for the public health check.
 - **No extra index was needed.** The summary is one `GROUP BY` month and channel over the client's rows; the first page walks the primary key index `(client, spend_date, channel, campaign)` and stops after 50 rows (0.26 ms in `EXPLAIN ANALYZE`).
 - **The first page is mostly the `count(*)`** for the total number of pages (~0.2 s on its own); without it the page took 0.008 s.
 - **The last page is slow because of `OFFSET`:** Postgres reads all 2M rows of the client, sorts them (on disk, ~38 MB per worker) and throws away the first 2,002,600. It's under 3 s, so it stays. The fix would be keyset pagination ("the 50 rows after this one"), which is equally fast on every page but can't jump to page N.
@@ -109,21 +116,30 @@ Two tables, created by Flyway migrations when the backend starts.
 All read endpoints filter the same way: `client` is required (missing or blank → `400`); `from` and `to` are optional ISO dates (`2024-03-01`), **inclusive**, and `from` after `to` → `400`; `channel` can be repeated (`&channel=TV&channel=Radio`), none means all channels.
 
 ```bash
-curl http://localhost:8080/api/options
+curl -u Anna:annapassword http://localhost:8080/api/options
 ```
-The clients, the channels, and the first and last date: everything the filters need.
+The clients, the channels, and the first and last date: everything the filters need, for the logged-in user's clients only.
 
 ```bash
-curl 'http://localhost:8080/api/spend/summary?client=Aster%20Foods&from=2024-01-01&to=2024-12-31&channel=TV'
+curl -u Anna:annapassword 'http://localhost:8080/api/spend/summary?client=Aster%20Foods&from=2024-01-01&to=2024-12-31&channel=TV'
 ```
 `spendTotals`, `spendMonths` (months as `2024-03`, for the chart) and `spendMonthChannels` (for the table), each with spend, impressions and CPM.
 
 ```bash
-curl 'http://localhost:8080/api/spend?client=Aster%20Foods&page=0&size=50'
+curl -u Anna:annapassword 'http://localhost:8080/api/spend?client=Aster%20Foods&page=0&size=50'
 ```
 One page of rows, sorted by date, channel and campaign, each with its CPM, plus `page`, `size`, `totalSize` (rows matching the filter) and `totalPages`. `page` starts at 0 (default 0), `size` defaults to 50; `page < 0` or `size < 1` → `400`. A page past the end is empty. Clicking a month on the screen is the same call with `from`/`to` set to that month.
 
 **CPM** = total spend × 1000 ÷ total impressions, rounded half-up to 2 decimals. It's always computed from the **sums**, never by averaging or adding up other CPMs. With 0 impressions (Print and Cinema always have 0) it's **`null`**: there's nothing to divide by, and `0` would wrongly say "free".
+
+## Access
+
+- **No login or a wrong password → `401`. A client you may not see → `403`**, checked before any query runs. Only `/actuator/health` is public.
+- **`/api/options` is filtered too:** clients, channels and dates come only from the user's own clients. Otherwise Anna could read the names of the company's other clients.
+- **The rule lives in one class, `ClientAccess`.** The rows and the summary ask it for a yes or no (`@PreAuthorize`), the options ask it for the user's list. A user missing from it sees nothing. `admin` has no list, so clients in future files are included.
+- **Only `admin` may upload; everyone logged in may follow the imports.** This is my choice, the assignment doesn't say. Every file holds all clients, so an upload by Anna would change Ben's numbers. An import only shows its file name, status, progress and totals for the whole file, nothing per client.
+- **Passwords are hashed with BCrypt**, and there are no sessions: every request carries its login, so any copy of the backend can answer it.
+- **HTTP Basic sends the password readable by anyone on the network**, so outside a laptop this needs HTTPS.
 
 ## Decisions
 

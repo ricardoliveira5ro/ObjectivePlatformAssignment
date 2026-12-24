@@ -11,6 +11,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 public final class TestUsers {
 
   public static final RequestPostProcessor ADMIN = httpBasic("admin", "adminpassword");
+  public static final RequestPostProcessor ANNA = httpBasic("Anna", "annapassword");
+  public static final RequestPostProcessor BEN = httpBasic("Ben", "benpassword");
 
   private TestUsers() {
   }

@@ -1,5 +1,5 @@
 # Objective Platform Assignment
-Java 21, Spring Boot 4.1, PostgreSQL 16, React, Docker Compose.
+Java 21, Spring Boot 4.1, PostgreSQL 16, Angular, Docker Compose.
 
 ## How to run
 

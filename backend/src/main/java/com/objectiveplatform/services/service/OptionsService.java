@@ -17,11 +17,11 @@ public class OptionsService {
     this.spendRepository = spendRepository;
   }
 
-  public SpendOptions getOptions() {
-    List<String> clients = spendRepository.findClients();
-    List<String> channels = spendRepository.findChannels();
+  public SpendOptions getOptions(List<String> allowedClients) {
+    List<String> clients = spendRepository.findClients(allowedClients);
+    List<String> channels = spendRepository.findChannels(allowedClients);
 
-    DateRange dateRange = spendRepository.findDateRange();
+    DateRange dateRange = spendRepository.findDateRange(allowedClients);
 
     return new SpendOptions(clients, dateRange.fromDate(), dateRange.toDate(), channels);
   }

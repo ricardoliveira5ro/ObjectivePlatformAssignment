@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,6 +28,7 @@ public class SpendController {
   }
   
   @GetMapping
+  @PreAuthorize("@clientAccess.hasAccessToClient(authentication, #client)")
   public ResponseEntity<SpendDetailsResponse> getSpendDetails(
     @RequestParam String client,
     @RequestParam(name = "from", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
@@ -47,6 +49,7 @@ public class SpendController {
   }
 
   @GetMapping("/summary")
+  @PreAuthorize("@clientAccess.hasAccessToClient(authentication, #client)")
   public ResponseEntity<SpendSummary> getSpendSummary(
     @RequestParam String client,
     @RequestParam(name = "from", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,

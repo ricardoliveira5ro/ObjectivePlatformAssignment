@@ -2,7 +2,9 @@ package com.objectiveplatform.services.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -15,6 +17,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
   
   @Bean
@@ -22,19 +25,17 @@ public class SecurityConfig {
     UserDetails admin = User.builder()
       .username("admin")
       .password(passwordEncoder.encode("adminpassword"))
-      .roles("ADMIN")
+      .authorities("ADMIN")
       .build();
 
     UserDetails anna = User.builder()
       .username("Anna")
       .password(passwordEncoder.encode("annapassword"))
-      .roles("USER")
       .build();
 
     UserDetails ben = User.builder()
       .username("Ben")
       .password(passwordEncoder.encode("benpassword"))
-      .roles("USER")
       .build();
 
     return new InMemoryUserDetailsManager(admin, anna, ben);
@@ -52,6 +53,7 @@ public class SecurityConfig {
       .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
       .authorizeHttpRequests((auth) -> auth
         .requestMatchers("/actuator/health/**").permitAll()
+        .requestMatchers(HttpMethod.POST, "/api/imports").hasAuthority("ADMIN")
         .anyRequest().authenticated());
 
     return http.build();

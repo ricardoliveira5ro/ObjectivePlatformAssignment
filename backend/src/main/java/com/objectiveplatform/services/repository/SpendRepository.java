@@ -48,27 +48,56 @@ public class SpendRepository {
     );
   }
 
-  public List<String> findClients() {
-    String sql = "SELECT DISTINCT client FROM t_spend " + 
-      "ORDER BY client";
+  public List<String> findClients(List<String> allowedClients) {
+    List<Object> params = new ArrayList<>();
+
+    StringBuilder sql = new StringBuilder(
+      "SELECT DISTINCT client FROM t_spend "
+    );
+
+    if (allowedClients != null) {
+      sql.append("WHERE client = ANY(?) ");
+      params.add(allowedClients.toArray(String[]::new));
+    }
+
+    sql.append("ORDER BY client");
     
-    return jdbcTemplate.queryForList(sql, String.class);
+    return jdbcTemplate.queryForList(sql.toString(), String.class, params.toArray());
   }
 
-  public List<String> findChannels() {
-    String sql = "SELECT DISTINCT channel FROM t_spend " + 
-      "ORDER BY channel";
+  public List<String> findChannels(List<String> allowedClients) {
+    List<Object> params = new ArrayList<>();
+
+    StringBuilder sql = new StringBuilder(
+      "SELECT DISTINCT channel FROM t_spend "
+    );
+
+    if (allowedClients != null) {
+      sql.append("WHERE client = ANY(?) ");
+      params.add(allowedClients.toArray(String[]::new));
+    }
+
+    sql.append("ORDER BY channel");
     
-    return jdbcTemplate.queryForList(sql, String.class);
+    return jdbcTemplate.queryForList(sql.toString(), String.class, params.toArray());
   }
 
-  public DateRange findDateRange() {
-    String sql = "SELECT MIN(spend_date) as fromDate, MAX(spend_date) as toDate FROM t_spend ";
-    
-    return jdbcTemplate.queryForObject(sql, (ResultSet rs, int rowNum) -> new DateRange(
+  public DateRange findDateRange(List<String> allowedClients) {
+    List<Object> params = new ArrayList<>();
+
+    StringBuilder sql = new StringBuilder(
+      "SELECT MIN(spend_date) as fromDate, MAX(spend_date) as toDate FROM t_spend "
+    );
+
+    if (allowedClients != null) {
+      sql.append("WHERE client = ANY(?) ");
+      params.add(allowedClients.toArray(String[]::new));
+    }
+
+    return jdbcTemplate.queryForObject(sql.toString(), (ResultSet rs, int rowNum) -> new DateRange(
       rs.getObject("fromDate", LocalDate.class),
       rs.getObject("toDate", LocalDate.class)
-    ));
+    ), params.toArray());
   }
 
   public List<SpendDetail> findSpendDetails(SpendFilter spendFilter, int page, int size) {

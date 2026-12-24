@@ -10,6 +10,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -77,7 +78,7 @@ class SecurityTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "/api/options", "/api/spend?client=Aster Foods", "/api/spend/summary?client=Aster Foods",
-      "/api/imports", "/api/imports/1" })
+      "/api/imports", "/api/imports/1", "/api/auth/me" })
   void withoutALoginEveryEndpointIsUnauthorized(String url) throws Exception {
     mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
   }
@@ -92,9 +93,39 @@ class SecurityTest {
     mockMvc.perform(get("/api/options").with(httpBasic("Anna", "wrong"))).andExpect(status().isUnauthorized());
   }
 
+  /** With a WWW-Authenticate header, the browser would open its own login window over our login page. */
+  @Test
+  void unauthorizedAnswersDoNotOpenTheBrowsersLoginWindow() throws Exception {
+    mockMvc.perform(get("/api/auth/me"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(header().doesNotExist("WWW-Authenticate"));
+
+    mockMvc.perform(get("/api/auth/me").with(httpBasic("Anna", "wrong")))
+        .andExpect(status().isUnauthorized())
+        .andExpect(header().doesNotExist("WWW-Authenticate"));
+  }
+
   @Test
   void healthNeedsNoLogin() throws Exception {
     mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
+  }
+
+  // --- Who am I ---
+
+  @Test
+  void annaIsNotAnAdmin() throws Exception {
+    mockMvc.perform(get("/api/auth/me").with(ANNA))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.username").value("Anna"))
+        .andExpect(jsonPath("$.isAdmin").value(false));
+  }
+
+  @Test
+  void adminIsAnAdmin() throws Exception {
+    mockMvc.perform(get("/api/auth/me").with(ADMIN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.username").value("admin"))
+        .andExpect(jsonPath("$.isAdmin").value(true));
   }
 
   // --- Rows and summary: only your own clients ---

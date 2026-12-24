@@ -28,7 +28,7 @@ public class ClientAccess {
     return getAllowedClients(authentication).contains(client);
   }
 
-  private boolean isAdmin(Authentication authentication) {
+  public boolean isAdmin(Authentication authentication) {
     return authentication.getAuthorities()
       .stream().anyMatch(a -> "ADMIN".equals(a.getAuthority()));
   }

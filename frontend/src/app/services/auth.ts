@@ -27,4 +27,8 @@ export class Auth {
     sessionStorage.removeItem("authHeader");
     this.user.set(null);
   }
+
+  isLoggedIn(): boolean {
+    return this.user() !== null;
+  }
 }

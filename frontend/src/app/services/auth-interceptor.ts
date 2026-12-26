@@ -4,11 +4,11 @@ import { Auth } from "./auth";
 import { Router } from "@angular/router";
 import { catchError, throwError } from "rxjs";
 
-const auth = inject(Auth);
-const router = inject(Router);
-
 export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, next: HttpHandlerFn) => {
- 
+
+  const auth = inject(Auth);
+  const router = inject(Router);
+
   if (req.headers.has('Authorization'))
     return next(req);
 

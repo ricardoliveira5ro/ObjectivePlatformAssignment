@@ -1,10 +1,18 @@
 <header>
   <h1>Campaign Spend Explorer</h1>
 
-  <nav>
-    <a routerLink="/explore" routerLinkActive="active">Explore</a>
-    <a routerLink="/imports" routerLinkActive="active">Imports</a>
-  </nav>
+  <div class="navigation-container">
+    <nav>
+      <a routerLink="/explore" routerLinkActive="active">Explore</a>
+      <a routerLink="/imports" routerLinkActive="active">Imports</a>
+    </nav>
+    @if (auth.isLoggedIn()) {
+      <div class="logout-container">
+        <span>Hi, {{ auth.user()?.username }}</span>
+        <button type="button" (click)="logout()" class="logout-button">Logout</button>
+      </div>
+    }
+  </div>
 </header>
 
 <main>

@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { Import } from '../../services/import/import';
 
 @Component({
   imports: [],
@@ -6,4 +7,8 @@ import { Component } from '@angular/core';
   styleUrl: './imports.css',
   templateUrl: './imports.html',
 })
-export class Imports {}
+export class Imports {
+
+  private readonly importService = inject(Import);
+  readonly imports = this.importService.getLastImports();
+}

@@ -1,1 +1,17 @@
-<p>login works!</p>
+<div class="login-container">
+  <h1>Authentication</h1>
+  <form [formRoot]="loginForm">
+    <div>
+      <label for="username">Username</label>
+      <input [formField]="loginForm.username" id="username" type="text">
+    </div>
+    <div>
+      <label for="password">Password</label>
+      <input [formField]="loginForm.password" id="password" type="password">
+    </div>
+    <button type="submit">Log in</button>
+    @if (errorMessage()) {
+      <p>{{ errorMessage() }}</p>
+    }
+  </form>
+</div>

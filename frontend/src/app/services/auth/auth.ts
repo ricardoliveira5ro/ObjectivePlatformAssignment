@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { User } from '../models/user';
+import { User } from '../../models/user';
 
 @Service()
 export class Auth {

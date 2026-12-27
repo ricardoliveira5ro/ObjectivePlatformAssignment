@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { Login } from './pages/login/login';
 import { Imports } from './pages/imports/imports';
 import { Explore } from './pages/explore/explore';
-import { requiresAuth, requiresNoAuth } from './services/auth-guard';
+import { requiresAuth, requiresNoAuth } from './services/auth/auth-guard';
 
 export const routes: Routes = [
   { 

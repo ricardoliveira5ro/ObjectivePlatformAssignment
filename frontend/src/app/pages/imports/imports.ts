@@ -1,8 +1,9 @@
 import { Component, inject } from '@angular/core';
 import { Import } from '../../services/import/import';
+import { DatePipe } from '@angular/common';
 
 @Component({
-  imports: [],
+  imports: [DatePipe],
   selector: 'app-imports',
   styleUrl: './imports.css',
   templateUrl: './imports.html',

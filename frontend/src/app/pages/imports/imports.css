@@ -1,0 +1,17 @@
+.imports-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  font-size: 0.9rem;
+}
+
+.imports-table th, td {
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.imports-table th {
+  background: #f1f5f9;
+  color: #475569;
+}

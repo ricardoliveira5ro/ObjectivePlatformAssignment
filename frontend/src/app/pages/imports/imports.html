@@ -2,7 +2,7 @@
   @if (imports.value().length === 0) {
     <span>No imports yet</span>
   } @else {
-    <table>
+    <table class="imports-table">
       <tr>
         <th>Id</th>
         <th>Filename</th>
@@ -24,8 +24,8 @@
           <td>{{ imp.rowsRead }}</td>
           <td>{{ imp.rowsValid }}</td>
           <td>{{ imp.rowsInvalid }}</td>
-          <td>{{ imp.startedAt }}</td>
-          <td>{{ imp.finishedAt }}</td>
+          <td>{{ imp.startedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+          <td>{{ imp.finishedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
           <td>{{ imp.error }}</td>
         </tr>
       }

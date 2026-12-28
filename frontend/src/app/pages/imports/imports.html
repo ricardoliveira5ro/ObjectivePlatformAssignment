@@ -1,41 +1,53 @@
-@if (imports.hasValue()) {
-  @if (imports.value().length === 0) {
-    <span>No imports yet</span>
-  } @else {
-    <table class="imports-table">
-      <tr>
-        <th>Id</th>
-        <th>Filename</th>
-        <th>Status</th>
-        <th>Progress</th>
-        <th>Rows Read</th>
-        <th>Valid Rows</th>
-        <th>Invalid Rows</th>
-        <th>Started At</th>
-        <th>Finished At</th>
-        <th>Error</th>
-      </tr>
-      @for (imp of imports.value(); track imp.spendImportId) {
-        <tr>
-          <td>{{ imp.spendImportId }}</td>
-          <td>{{ imp.fileName }}</td>
-          <td>{{ imp.status }}</td>
-          <td><progress [value]="imp.progress" max="100">{{ imp.progress }} %</progress></td>
-          <td>{{ imp.rowsRead }}</td>
-          <td>{{ imp.rowsValid }}</td>
-          <td>{{ imp.rowsInvalid }}</td>
-          <td>{{ imp.startedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
-          <td>{{ imp.finishedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
-          <td>{{ imp.error }}</td>
-        </tr>
+<div>
+  @if (user?.isAdmin) {
+    <div>
+      <input type="file" accept=".csv" aria-label="CSV file" (change)="onChange($event)" #fileInput>
+      <button type="button" [disabled]="!file || isImporting()" (click)="startImport(fileInput)">Import</button>
+      @if (message()) {
+        <span>{{ message() }}</span>
       }
-    </table>    
+    </div>
   }
-} @else if (imports.error()) {
-  <div>
-    <span>Imports couldn't be loaded</span>
-    <button type="button" (click)="imports.reload()">Reload</button>
-  </div>
-} @else {
-  <span>Loading...</span>
-}
+  @if (imports.hasValue()) {
+    @if (imports.value().length === 0) {
+      <span>No imports yet</span>
+    } @else {
+      <table class="imports-table">
+        <tr>
+          <th>Id</th>
+          <th>Filename</th>
+          <th>Status</th>
+          <th>Progress</th>
+          <th>Rows Read</th>
+          <th>Valid Rows</th>
+          <th>Invalid Rows</th>
+          <th>Started At</th>
+          <th>Finished At</th>
+          <th>Error</th>
+        </tr>
+        @for (imp of imports.value(); track imp.spendImportId) {
+          <tr>
+            <td>{{ imp.spendImportId }}</td>
+            <td>{{ imp.fileName }}</td>
+            <td>{{ imp.status }}</td>
+            <td><progress [value]="imp.progress" max="100">{{ imp.progress }} %</progress></td>
+            <td>{{ imp.rowsRead }}</td>
+            <td>{{ imp.rowsValid }}</td>
+            <td>{{ imp.rowsInvalid }}</td>
+            <td>{{ imp.startedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+            <td>{{ imp.finishedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+            <td>{{ imp.error }}</td>
+          </tr>
+        }
+      </table>    
+    }
+  } @else if (imports.error()) {
+    <div>
+      <span>Imports couldn't be loaded</span>
+      <button type="button" (click)="imports.reload()">Reload</button>
+    </div>
+  } @else {
+    <span>Loading...</span>
+  }
+</div>
+

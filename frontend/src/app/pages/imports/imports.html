@@ -20,7 +20,7 @@
           <td>{{ imp.spendImportId }}</td>
           <td>{{ imp.fileName }}</td>
           <td>{{ imp.status }}</td>
-          <td>{{ imp.progress }}</td>
+          <td><progress [value]="imp.progress" max="100">{{ imp.progress }} %</progress></td>
           <td>{{ imp.rowsRead }}</td>
           <td>{{ imp.rowsValid }}</td>
           <td>{{ imp.rowsInvalid }}</td>

@@ -1,1 +1,46 @@
-<p>explore works!</p>
+@if (options.hasValue()) {
+  @if (options.value().clients.length === 0) {
+    <span>No data yet</span>
+  } @else {
+    <div class="filters-container">
+      <div>
+        <label for="client">Client</label>
+        <select id="client" (change)="onClientChange(clientSelect.value)" #clientSelect>
+          <option value="" disabled hidden [selected]="!options.value().clients.includes(client() ?? '')">Choose a client</option>
+          @for (name of options.value().clients; track name) {
+            <option [value]="name" [selected]="name === client()">{{ name }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label for="from">From</label>
+        <input id="from" type="date" [min]="options.value().from" [max]="options.value().to" [value]="from() ?? ''"
+          (change)="onDateChange('from', fromInput)" (blur)="onDateBlur('from', fromInput)" #fromInput>
+      </div>
+      <div>
+        <label for="to">To</label>
+        <input id="to" type="date" [min]="options.value().from" [max]="options.value().to" [value]="to() ?? ''"
+          (change)="onDateChange('to', toInput)" (blur)="onDateBlur('to', toInput)" #toInput>
+      </div>
+      @if (!areDatesValid()) {
+        <span class="error" role="alert">"From" can't be after "To"</span>
+      }
+      <fieldset>
+        <legend>Channels (none selected = all)</legend>
+        @for (name of options.value().channels; track name) {
+          <label>
+            <input type="checkbox" [checked]="channels().includes(name)" (change)="toggleChannel(name)">
+            {{ name }}
+          </label>
+        }
+      </fieldset>
+    </div>
+  }
+} @else if (options.error()) {
+  <div>
+    <span>Filters couldn't be loaded</span>
+    <button type="button" (click)="options.reload()">Reload</button>
+  </div>
+} @else {
+  <span>Loading...</span>
+}

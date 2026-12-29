@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
-import { Explore as ExploreService } from '../../services/explore/explore';
+import { Spend } from '../../services/spend/spend';
 
 interface FilterChanges {
   client?: string;
@@ -19,7 +19,7 @@ export class Explore {
 
   private readonly router = inject(Router);
 
-  readonly options = inject(ExploreService).getOptions();
+  readonly options = inject(Spend).getOptions();
   readonly client = input<string>();
   readonly channel = input<string | string[]>();
   readonly from = input<string>();
@@ -64,21 +64,13 @@ export class Explore {
   }
 
   onDateChange(name: 'from' | 'to', dateInput: HTMLInputElement): void {
-    if (!this.isUnfinished(dateInput))
+    if (dateInput.validity.valid)
       this.updateFilters({ [name]: dateInput.value || null });
   }
 
   onDateBlur(name: 'from' | 'to', dateInput: HTMLInputElement): void {
-    const currentDate = this[name]() ?? '';
-
-    if (this.isUnfinished(dateInput))
-      dateInput.value = currentDate;
-    else if (dateInput.value !== currentDate)
-      this.onDateChange(name, dateInput);
-  }
-
-  private isUnfinished(dateInput: HTMLInputElement): boolean {
-    return dateInput.validity.badInput || dateInput.value.startsWith('0');
+    if (!dateInput.validity.valid)
+      dateInput.value = this[name]() ?? '';
   }
 
   private updateFilters(changes: FilterChanges, replaceUrl = false): void {

@@ -1,6 +1,8 @@
 import { Component, computed, effect, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { Spend } from '../../services/spend/spend';
+import { HttpParams } from '@angular/common/http';
+import { DecimalPipe } from '@angular/common';
 
 interface FilterChanges {
   client?: string;
@@ -10,7 +12,7 @@ interface FilterChanges {
 }
 
 @Component({
-  imports: [],
+  imports: [DecimalPipe],
   selector: 'app-explore',
   styleUrl: './explore.css',
   templateUrl: './explore.html',
@@ -18,8 +20,10 @@ interface FilterChanges {
 export class Explore {
 
   private readonly router = inject(Router);
+  private readonly spend = inject(Spend);
 
-  readonly options = inject(Spend).getOptions();
+  readonly options = this.spend.getOptions();
+
   readonly client = input<string>();
   readonly channel = input<string | string[]>();
   readonly from = input<string>();
@@ -36,6 +40,23 @@ export class Explore {
     const to = this.to();
     return !from || !to || from <= to;
   });
+
+  private readonly filters = computed(() => {
+    const client = this.client();
+
+    if (!client || !this.areDatesValid())
+      return undefined;
+
+    return new HttpParams({
+      fromObject: {
+        client: client,
+        from: this.from() ?? '',
+        to: this.to() ?? '',
+        channel: this.channels()
+      }
+    });
+  }, { equal: (a, b) => a?.toString() === b?.toString() });
+  readonly summary = this.spend.getSummary(this.filters);
 
   constructor() {
     effect(() => {

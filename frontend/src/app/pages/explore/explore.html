@@ -44,3 +44,54 @@
 } @else {
   <span>Loading...</span>
 }
+
+@if (summary.hasValue()) {
+  @if (summary.value().spendMonthChannels.length === 0) {
+    <span>No data for these filters</span>
+  } @else {
+    <div class="summary-container">
+      <div>
+        <h3>Totals</h3>
+        <div class="total-container">
+          <div>
+            <p>Spend</p>
+            <p>{{ summary.value().spendTotals.spend | number: '1.2-2' }}</p>
+          </div>
+          <div>
+            <p>Impressions</p>
+            <p>{{ summary.value().spendTotals.impressions | number }}</p>
+          </div>
+          <div>
+            <p>CPM</p>
+            <p>{{ summary.value().spendTotals.cpm | number: '1.2-2' }}</p>
+          </div>
+        </div>
+      </div>
+      <table>
+        <tr>
+          <th>Month</th>
+          <th>Channel</th>
+          <th>Spend</th>
+          <th>Impressions</th>
+          <th>CPM</th>
+        </tr>
+        @for (row of summary.value().spendMonthChannels; track $index) {
+          <tr>
+            <td>{{ row.month }}</td>
+            <td>{{ row.channel }}</td>
+            <td>{{ row.spend | number: '1.2-2' }}</td>
+            <td>{{ row.impressions | number }}</td>
+            <td>{{ row.cpm | number: '1.2-2' }}</td>
+          </tr>
+        }
+      </table>
+    </div>
+  }
+} @else if (summary.error()) {
+  <div>
+    <span>Totals couldn't be loaded</span>
+    <button type="button" (click)="summary.reload()">Reload</button>
+  </div>
+} @else if (summary.isLoading()) {
+  <span>Loading...</span>
+}

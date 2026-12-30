@@ -185,11 +185,33 @@ Two screens, **Explore** and **Imports**, behind a login page. In Docker, nginx 
 
 ## Decisions
 
-TODO: the three most important, what's missing, and what I added.
+**The three most important:**
+
+1. **Duplicates are handled by the database.** The same row can appear twice in a file, or again in a later file, and the last one has to win. I made client, date, channel and campaign the primary key, so when a row already exists, Postgres just overwrites it (`INSERT … ON CONFLICT DO UPDATE`). I could have removed the duplicates in Java first, but that means keeping millions of keys in memory with only 512 MB, and I would still have to deal with rows from earlier imports.
+2. **An import is all or nothing, and only one runs at a time.** The whole file goes into one transaction, so nobody ever sees half an import, and if something fails the data stays as it was. To stop two imports from running together I use a lock in Postgres. A lock in Java only exists inside one running backend, so with two backends both could import at the same time. For now a second upload is simply refused, and has to be sent again when the first one is done.
+3. **Who can see which client is decided in one place.** The rows, the summary and the filter options all ask the same class, `ClientAccess`, so there is only one place to read, test and change. A user who isn't listed there sees nothing. The thing to remember is that a new endpoint is only protected if it asks `ClientAccess` too.
+
+**What is missing:**
+
+- **A queue for uploads.** A second upload during an import is refused, it doesn't wait.
+- **A proper login mechanism.** The three users are in the code and use HTTP Basic, which the assignment allows. But the browser keeps the password in `sessionStorage` and sends it with every request. A real application would have users in the database and a short-lived token (JWT) in an `HttpOnly` cookie, with CSRF protection.
+- **A way to stop an import.** After uploading the wrong file, you have to wait until it finishes or restart the backend.
+
+**What I added:**
+
+- A login page, and `/api/auth/me` endpoint to check the login.
+- Only `admin` may upload, because every file holds all clients.
+- `/api/options` only shows the user's own clients.
+- Imports interrupted by a restart are marked `FAILED`.
+- A maximum page `size` of 500, so one request can't load millions of rows.
 
 ## At scale
 
-TODO: 200 clients, 2 billion rows, a new file every hour, two backends.
+With 200 clients and 2 billion rows, I think the Explore page would break first. When `admin` opens it, the backend goes through the whole table just to fill the filters. I would keep a small table with the totals per client, day and channel, and use it for the filters and the summary.
+
+Imports would be next. With a new file every hour, sooner or later one arrives while another is still running, and today it would be refused. I would add a queue, so it waits for its turn instead.
+
+A second backend would mostly work, because the import lock is in the database. The problem is that when a backend starts, it marks all running imports as failed, even if the other one is still working on them. I would need to save which backend is running each import.
 
 ## Food for thought
 

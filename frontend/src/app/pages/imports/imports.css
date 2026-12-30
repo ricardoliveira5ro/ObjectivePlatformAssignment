@@ -1,3 +1,7 @@
+.imports-container {
+  overflow-x: auto;
+}
+
 .upload-container {
   display: flex;
   align-items: center;

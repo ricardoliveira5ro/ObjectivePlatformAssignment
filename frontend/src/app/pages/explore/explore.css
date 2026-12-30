@@ -44,6 +44,10 @@
   row-gap: 20px;
 }
 
+.summary-container > div {
+  overflow-x: auto;
+}
+
 .total-container {
   display: flex;
   flex-direction: row;

@@ -67,24 +67,101 @@
           </div>
         </div>
       </div>
-      <table>
-        <tr>
-          <th>Month</th>
-          <th>Channel</th>
-          <th>Spend</th>
-          <th>Impressions</th>
-          <th>CPM</th>
-        </tr>
-        @for (row of summary.value().spendMonthChannels; track $index) {
-          <tr>
-            <td>{{ row.month }}</td>
-            <td>{{ row.channel }}</td>
-            <td>{{ row.spend | number: '1.2-2' }}</td>
-            <td>{{ row.impressions | number }}</td>
-            <td>{{ row.cpm | number: '1.2-2' }}</td>
-          </tr>
+      <div>
+        <h3>Spend per month</h3>
+        <div class="chart-container">
+          <div class="chart-scale">
+            <span>{{ maxSpend() | number: '1.0-0' }}</span>
+            <span>{{ maxSpend() / 2 | number: '1.0-0' }}</span>
+            <span>0</span>
+          </div>
+          <div class="chart-bars">
+            @for (item of summary.value().spendMonths; track $index) {
+              <button type="button" [style.height.%]="item.spend / maxSpend() * 100"
+                [title]="item.month + ', spend ' + (item.spend | number: '1.2-2')"
+                [attr.aria-pressed]="item.month === month()"
+                (click)="selectMonth(item.month === month() ? null : item.month)">
+              </button>
+            }
+          </div>
+          <div class="chart-labels">
+            @for (item of summary.value().spendMonths; track $index) {
+              <span>{{ item.month }}</span>
+            }
+          </div>
+        </div>
+        @if (month()) {
+          <button type="button" class="all-months" (click)="selectMonth(null)">Show all months</button>
         }
-      </table>
+      </div>
+      <div>
+        <h3>Spend details</h3>
+        @if (details.error()) {
+          <div>
+            <span>Details couldn't be loaded</span>
+            <button type="button" (click)="details.reload()">Reload</button>
+          </div>
+        } @else if (details.value(); as summaryDetails) {
+          @if (summaryDetails.rows.length === 0) {
+            <div>
+              <span>No details on this page</span>
+              <button type="button" (click)="goToPage(1)">Go to the first page</button>
+            </div>
+          } @else {
+            <div class="pages-container">
+              <label for="page">Page</label>
+              <input id="page" type="number" min="1" [max]="summaryDetails.totalPages" required [value]="pageNumber()"
+                (change)="onPageChange(pageInput)" #pageInput>
+              <span>of {{ summaryDetails.totalPages | number }}</span>
+              <button type="button" [disabled]="pageNumber() >= summaryDetails.totalPages" (click)="goToPage(pageNumber() + 1)">Next</button>
+              <button type="button" [disabled]="pageNumber() >= summaryDetails.totalPages" (click)="goToPage(summaryDetails.totalPages)">Last</button>
+            </div>
+            <table>
+              <tr>
+                <th>Date</th>
+                <th>Channel</th>
+                <th>Campaign</th>
+                <th>Spend</th>
+                <th>Impressions</th>
+                <th>CPM</th>
+              </tr>
+              @for (row of summaryDetails.rows; track $index) {
+                <tr>
+                  <td>{{ row.spendDate | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ row.channel }}</td>
+                  <td>{{ row.campaign }}</td>
+                  <td>{{ row.spend | number: '1.2-2' }}</td>
+                  <td>{{ row.impressions | number }}</td>
+                  <td>{{ row.cpm | number: '1.2-2' }}</td>
+                </tr>
+              }
+            </table>
+          }
+        } @else {
+          <span>Loading...</span>
+        }
+      </div>
+      <div>
+        <h3>Spend per month and channel</h3>
+        <table>
+          <tr>
+            <th>Month</th>
+            <th>Channel</th>
+            <th>Spend</th>
+            <th>Impressions</th>
+            <th>CPM</th>
+          </tr>
+          @for (row of summary.value().spendMonthChannels; track $index) {
+            <tr>
+              <td>{{ row.month }}</td>
+              <td>{{ row.channel }}</td>
+              <td>{{ row.spend | number: '1.2-2' }}</td>
+              <td>{{ row.impressions | number }}</td>
+              <td>{{ row.cpm | number: '1.2-2' }}</td>
+            </tr>
+          }
+        </table>
+      </div>
     </div>
   }
 } @else if (summary.error()) {

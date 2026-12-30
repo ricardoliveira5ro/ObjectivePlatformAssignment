@@ -1,6 +1,6 @@
 import { HttpParams, httpResource, HttpResourceRef } from '@angular/common/http';
 import { Service } from '@angular/core';
-import { SpendOptions, SpendSummary } from '../../models/spend';
+import { SpendDetailsResponse, SpendOptions, SpendSummary } from '../../models/spend';
 
 @Service()
 export class Spend {
@@ -16,4 +16,12 @@ export class Spend {
       return params ? { url: '/api/spend/summary', params: params } : undefined;
     });
   } 
+
+  getDetails(filters: () => HttpParams | undefined): HttpResourceRef<SpendDetailsResponse | undefined> {
+    return httpResource<SpendDetailsResponse>(() => {
+      const params = filters();
+
+      return params ? { url: '/api/spend', params: params } : undefined;
+    });
+  }
 }

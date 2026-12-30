@@ -111,7 +111,7 @@ public class SpendRepository {
     sql.append("ORDER BY spend_date, channel, campaign LIMIT ? OFFSET ?");
 
     params.add(size);
-    params.add(page * size);
+    params.add((long) page * size);
 
     return jdbcTemplate.query(sql.toString(), (ResultSet rs, int rowNum) -> new SpendDetail(
       rs.getObject("spend_date", LocalDate.class),

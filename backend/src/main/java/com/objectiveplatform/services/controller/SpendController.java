@@ -21,6 +21,8 @@ import com.objectiveplatform.services.service.SpendService;
 @RequestMapping("/api/spend")
 public class SpendController {
 
+  private static final int MAX_PAGE_SIZE = 500;
+
   private final SpendService spendService;
 
   public SpendController(SpendService spendService) {
@@ -37,7 +39,7 @@ public class SpendController {
     @RequestParam(defaultValue = "0") int page,
     @RequestParam(defaultValue = "50") int size
   ) {
-    if (page < 0 || size < 1)
+    if (page < 0 || size < 1 || size > MAX_PAGE_SIZE)
       return ResponseEntity.badRequest().build();
 
     SpendFilter filter = new SpendFilter(client, fromDate, toDate, channels);

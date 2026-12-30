@@ -157,7 +157,7 @@ curl -u Anna:annapassword 'http://localhost:8080/api/spend/summary?client=Aster%
 ```bash
 curl -u Anna:annapassword 'http://localhost:8080/api/spend?client=Aster%20Foods&page=0&size=50'
 ```
-One page of rows, sorted by date, channel and campaign, each with its CPM, plus `page`, `size`, `totalSize` (rows matching the filter) and `totalPages`. `page` starts at 0 (default 0), `size` defaults to 50; `page < 0` or `size < 1` → `400`. A page past the end is empty. Clicking a month on the screen is the same call with `from`/`to` set to that month.
+One page of rows, sorted by date, channel and campaign, each with its CPM, plus `page`, `size`, `totalSize` (rows matching the filter) and `totalPages`. `page` starts at 0 (default 0), `size` goes from 1 to 500 (default 50); anything outside these limits → `400`. A page past the end is empty. Clicking a month on the screen is the same call with `from`/`to` set to that month.
 
 **CPM** = total spend × 1000 ÷ total impressions, rounded half-up to 2 decimals. It's always computed from the **sums**, never by averaging or adding up other CPMs. With 0 impressions (Print and Cinema always have 0) it's **`null`**: there's nothing to divide by, and `0` would wrongly say "free".
 

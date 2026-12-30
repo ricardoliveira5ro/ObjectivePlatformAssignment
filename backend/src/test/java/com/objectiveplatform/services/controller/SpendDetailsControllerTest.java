@@ -184,6 +184,24 @@ class SpendDetailsControllerTest {
         .andExpect(status().isBadRequest());
   }
 
+  @Test
+  void sizeAboveTheMaximumIsRejected() throws Exception {
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "500"))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("size", "501"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void veryLargePageIsEmpty() throws Exception {
+    // 50,000,000 * 50 doesn't fit in an int
+    mockMvc.perform(get("/api/spend").with(ADMIN).param("client", CLIENT).param("page", "50000000"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.rows.length()").value(0))
+        .andExpect(jsonPath("$.totalSize").value(5));
+  }
+
   private static SpendRow row(String client, String date, String channel, String campaign, String spend, long impressions) {
     return new SpendRow(client, LocalDate.parse(date), channel, campaign, new BigDecimal(spend), impressions);
   }

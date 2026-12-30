@@ -1,5 +1,5 @@
 # Objective Platform Assignment
-Java 21, Spring Boot 4.1, PostgreSQL 16, Angular, Docker Compose.
+Java 21, Spring Boot 4.1, PostgreSQL 16, Angular 22, Docker Compose.
 
 ## How to run
 
@@ -7,7 +7,9 @@ Java 21, Spring Boot 4.1, PostgreSQL 16, Angular, Docker Compose.
 docker compose up --build
 ```
 
-The backend runs on http://localhost:8080. Database settings are in `.env` (committed intentionally - local values only).
+Open **http://localhost:4200** and log in with one of the users below. The database starts empty, so Explore shows "No data yet" until `admin` imports a file.
+
+The backend also runs on http://localhost:8080, for `curl`. Database settings are in `.env` (committed intentionally - local values only).
 
 To start from an empty database and after changing the credentials in `.env`:
 
@@ -29,7 +31,9 @@ docker compose exec database psql -U objectiveplatform_user objectiveplatform_db
 | `Anna` | `annapassword` | Aster Foods, Cobalt Bank | No |
 | `Ben` | `benpassword` | Bluebird Telecom | No |
 
-**Importing a file:** as `admin`, upload it, and the import runs in the background. The answer is the import's id (`202 Accepted`):
+**Importing a file in the browser:** log in as `admin`, open **Imports**, choose the CSV file and click *Import*. The import runs in the background, and the list follows its progress by itself.
+
+**Importing a file with `curl`:** the answer is the import's id (`202 Accepted`):
 
 ```bash
 curl -u admin:adminpassword -F file=@data/spend-full.csv http://localhost:8080/api/imports
@@ -45,7 +49,7 @@ curl -u admin:adminpassword http://localhost:8080/api/imports/1
 curl -u admin:adminpassword http://localhost:8080/api/imports
 ```
 
-**Tests:** 
+**Backend tests:**
 
 ```
 cd backend && ./mvnw test
@@ -58,6 +62,26 @@ The full-file test takes minutes, so it is skipped unless asked for:
 ```
 cd backend && ./mvnw test -DfullImport=true
 ```
+
+**Frontend tests:**
+
+```
+cd frontend && npm ci && npm test -- --watch=false
+```
+
+Needs Node 24.15+. No Docker or backend: the tests use a fake backend.
+
+**Frontend dev server**, which reloads on every change. It uses port 4200 too, so start only the database and the backend in Docker:
+
+```
+docker compose up --build database backend
+```
+
+```
+cd frontend && npm ci && npm start
+```
+
+If the frontend container is already running, stop it first with `docker compose stop frontend`.
 
 ## Measurements
 
@@ -116,6 +140,11 @@ Two tables, created by Flyway migrations when the backend starts.
 All read endpoints filter the same way: `client` is required (missing or blank → `400`); `from` and `to` are optional ISO dates (`2024-03-01`), **inclusive**, and `from` after `to` → `400`; `channel` can be repeated (`&channel=TV&channel=Radio`), none means all channels.
 
 ```bash
+curl -u Anna:annapassword http://localhost:8080/api/auth/me
+```
+Who is logged in, and whether they are an admin: `{"username":"Anna","isAdmin":false}`. The login page uses it to check a password.
+
+```bash
 curl -u Anna:annapassword http://localhost:8080/api/options
 ```
 The clients, the channels, and the first and last date: everything the filters need, for the logged-in user's clients only.
@@ -141,6 +170,19 @@ One page of rows, sorted by date, channel and campaign, each with its CPM, plus 
 - **Passwords are hashed with BCrypt**, and there are no sessions: every request carries its login, so any copy of the backend can answer it.
 - **HTTP Basic sends the password readable by anyone on the network**, so outside a laptop this needs HTTPS.
 
+## Frontend
+
+Two screens, **Explore** and **Imports**, behind a login page. In Docker, nginx serves the built Angular files and forwards `/api` to the backend; the dev server does the same with `proxy.conf.json`. The browser only sees one address, so no CORS settings are needed.
+
+- **The URL holds the filters**, the chosen month and the page: `/explore?client=Aster%20Foods&channel=TV&month=2024-03&page=2`. A click only changes the URL, and the URL loads the data. That's why the Back button, a refresh and a shared link all work.
+- **Quick clicks and a slow server:** the data is loaded with Angular's `httpResource`. When a filter changes, it cancels the request that is still running, so an old answer can never appear under a new client.
+- **Clicking a month only changes the rows.** The totals, the chart and the table per month and channel keep the whole period, so another month can be clicked right after.
+- **Pages start at 1** on the screen and in the URL, and at 0 in the API.
+- **Imports asks for the list again every second** while an import is running, and stops when none is.
+- **Every part shows its own state:** loading, an error with a *Reload* button, no data, or the data.
+- **The login is kept in `sessionStorage`:** it survives a refresh and is gone when the tab is closed. The trade-off is that any JavaScript on the page can read it.
+- **Hiding the upload from Anna and Ben is only for comfort.** The backend is what refuses it, with `403`.
+
 ## Decisions
 
 TODO: the three most important, what's missing, and what I added.
@@ -157,6 +199,8 @@ TODO: 200 clients, 2 billion rows, a new file every hour, two backends.
 - `@Async` and `@Transactional` only work when the method is called from **another** bean: Spring adds them through a proxy, and a call inside the same class skips it. That's why the background job is its own class (`ImportJob`).
 - Spring already writes an upload to a temp file of its own, but it **deletes that file when the request ends**. The request returns `202` straight away while the import keeps reading for minutes, so it would lose its file halfway. That's why the controller first copies the upload to a temp file we own (`transferTo`), and the import deletes it when it's done.
 - A crash kills an import without warning: the database rolls its data back, but its row would stay `RUNNING` forever, since nobody is left to write `FAILED`. An import only lives in the backend's memory, so right after a start any `RUNNING` row must be a leftover. The cleanup runs on Spring's `ApplicationReadyEvent` (`@EventListener`), the last startup event, when the migrations and every bean are ready.
+- A `401` normally carries the header `WWW-Authenticate: Basic`, which makes the browser open its own login window on top of our login page. That's why the backend answers with a plain `401`, without that header. `curl -u` still works, because it sends the login without being asked.
+- nginx refuses any upload above 1 MB by default (`413`), so the 330 MB file would never reach the backend. It also stores the whole upload before passing it on. That's why `nginx.conf` sets `client_max_body_size 500m` and `proxy_request_buffering off`.
 
 ## AI tools
 
